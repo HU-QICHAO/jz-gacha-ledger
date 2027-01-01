@@ -1,10 +1,11 @@
 const CACHE_PREFIX = 'jz-ledger-';
-const CACHE_NAME = `${CACHE_PREFIX}v5`;
+const CACHE_NAME = `${CACHE_PREFIX}v6`;
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './hero_codex.json',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',

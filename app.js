@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.1.1';
+  const APP_VERSION = '1.2.0';
   const STORAGE_KEY = 'jz_gacha_ledger_v1';
   const UI_PREF_KEY = 'jz_gacha_ui_pref_v1';
   const SYNC_CFG_KEY = 'jz_gacha_sync_cfg_v1';
@@ -673,6 +673,35 @@
   let activeHistFilter = 'ALL';
   let zyMode = uiPref.zyMode || 'pure'; // 'pure' | 'plus10'
   let currentState = null;
+  let heroCodex = (typeof window !== 'undefined' && window.__EMBEDDED_HERO_CODEX__) ? window.__EMBEDDED_HERO_CODEX__ : null;
+
+  function getAvatarSrc(heroId) {
+    if (!heroId) return '';
+    if (typeof window !== 'undefined' && window.__EMBEDDED_AVATARS__ && window.__EMBEDDED_AVATARS__[String(heroId)]) {
+      return window.__EMBEDDED_AVATARS__[String(heroId)];
+    }
+    return `./avatars/${heroId}.webp`;
+  }
+
+  function avatarImgHtml(heroId, name, cls) {
+    const src = getAvatarSrc(heroId);
+    const ch = escHtml((name || '?').slice(0, 1));
+    if (!src) return `<span class="hero-avatar-fallback">${ch}</span>`;
+    return `<img class="${cls || 'hero-avatar'}" src="${src}" alt="${ch}" loading="lazy" onerror="this.style.display='none'" />`;
+  }
+
+  function loadHeroCodex() {
+    if (heroCodex) return;
+    fetch('./hero_codex.json')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) {
+          heroCodex = d;
+          renderHeroesTab();
+        }
+      })
+      .catch(() => {});
+  }
 
   function loadSyncCfg() {
     try {
@@ -1450,8 +1479,9 @@
       <div class="card-title"><span>三龙进度（满5星兵书）</span><span class="badge badge-gold">${s.dragonDoneCount}/3 · 缺 ${s.dragonGapCards} 张</span></div>
       ${s.dragons.map((d) => {
         const pct = Math.min(100, (d.progress / 5) * 100);
+        const dh = s.heroMap[d.name];
         return `<div class="dragon-row">
-          <span>${escHtml(d.name)}</span>
+          <span class="dragon-name">${avatarImgHtml(dh && dh.id, d.name, 'hero-avatar-sm')}<span>${escHtml(d.name)}</span></span>
           <div class="progress-track" style="margin:0"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
           <span style="text-align:right;font-variant-numeric:tabular-nums">${d.progress.toFixed(2)} (缺${d.gapCards})</span>
         </div>`;
@@ -1531,10 +1561,15 @@
       const rc = heroRedCards(h);
       const bStr = h.owned ? `${h.bodyStar}红${h.bodyShards}符` : '未招募';
       const kStr = h.hasBook ? `${h.bookStar}星${h.bookShards}卷` : '无书';
+      const cx = heroCodex && heroCodex[String(h.id)];
+      const gradeTag = cx && cx.soldierGradeText ? ` · ${cx.soldierGradeText}` : '';
       return `<div class="hero-item" data-hero="${escHtml(h.name)}">
-        <div>
-          <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${h.faction}·${h.tier}</span></div>
-          <div class="hero-sub">${escHtml(h.team)}${h.note ? ` · ${escHtml(h.note)}` : ''}</div>
+        <div class="hero-left">
+          ${avatarImgHtml(h.id, h.name, 'hero-avatar')}
+          <div style="min-width:0;">
+            <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${h.faction}·${h.tier}</span></div>
+            <div class="hero-sub">${escHtml(h.team)}${escHtml(gradeTag)}</div>
+          </div>
         </div>
         <div class="hero-right">
           <div class="hero-red">${rc.red}红 / ${rc.cards}张</div>
@@ -1544,37 +1579,152 @@
     }).join('');
 
     document.querySelectorAll('#heroList .hero-item').forEach((el) => {
-      el.onclick = () => openHeroCalibrateModal(el.dataset.hero);
+      el.onclick = () => openHeroDetailModal(el.dataset.hero);
     });
   }
 
-  function openHeroCalibrateModal(name) {
+  function fmtTokenVal(v, isPct) {
+    if (v == null || Number.isNaN(Number(v))) return '-';
+    const n = Number(v);
+    if (isPct) return `${(Math.round(n * 10000) / 100).toString()}%`;
+    return (Math.round(n * 100) / 100).toString();
+  }
+
+  function calcPreviewAttrs(cx, bodyStar, bookStar) {
+    const white = cx.lv50White || {};
+    const mainKey = cx.forceType === '智力' ? 'brain' : (cx.forceType === '统率' ? 'com' : 'force');
+    const starPts = (cx.starAttrPoints || [10, 10, 10, 10, 10]).slice(0, bodyStar).reduce((a, b) => a + b, 0);
+    const bookPts = (cx.star2AttrPoints || [0, 20, 0, 30, 0]).slice(0, bookStar).reduce((a, b) => a + b, 0);
+    const add = starPts + bookPts;
+    return {
+      force: (Number(white.force) || 0) + (mainKey === 'force' ? add : 0),
+      brain: (Number(white.brain) || 0) + (mainKey === 'brain' ? add : 0),
+      com: (Number(white.com) || 0) + (mainKey === 'com' ? add : 0),
+      buildAtk: Number(white.buildAtk) || 0,
+      addPts: add,
+      mainKey,
+    };
+  }
+
+  function openHeroDetailModal(name) {
     const h = currentState.heroMap[name];
     if (!h) return;
-    openModal(`校准武将：${h.name}`, `
-      <label class="field-row"><span>已招募本体</span><input type="checkbox" id="cOwned" ${h.owned ? 'checked' : ''} /></label>
-      <label class="field-row"><span>本体红度 (0-5)</span><input type="number" id="cBStar" min="0" max="5" value="${h.bodyStar}" /></label>
-      <label class="field-row"><span>剩余将符</span><input type="number" id="cBSh" min="0" max="999" value="${h.bodyShards}" /></label>
-      <label class="field-row"><span>已解锁兵书</span><input type="checkbox" id="cHasBook" ${h.hasBook ? 'checked' : ''} /></label>
-      <label class="field-row"><span>兵书星级 (0-5)</span><input type="number" id="cKStar" min="0" max="5" value="${h.bookStar}" /></label>
-      <label class="field-row"><span>剩余残卷</span><input type="number" id="cKSh" min="0" max="999" value="${h.bookShards}" /></label>
-      <button class="btn btn-primary btn-full mt-8" id="cSave">保存校准</button>
-    `, (body) => {
-      body.querySelector('#cSave').onclick = () => {
-        commitEvent({
-          type: 'hero_calibrate',
-          hero: name,
-          owned: body.querySelector('#cOwned').checked,
-          bodyStar: Number(body.querySelector('#cBStar').value),
-          bodyShards: Number(body.querySelector('#cBSh').value),
-          hasBook: body.querySelector('#cHasBook').checked,
-          bookStar: Number(body.querySelector('#cKStar').value),
-          bookShards: Number(body.querySelector('#cKSh').value),
-        });
-        closeModal();
-        showToast(`${name} 已校准`);
-      };
-    });
+    const cx = heroCodex && heroCodex[String(h.id)];
+    let detailTab = cx ? 'codex' : 'calibrate';
+    let pvBody = h.owned ? h.bodyStar : 0;
+    let pvBook = h.hasBook ? h.bookStar : 0;
+    let pvWp = 1;
+
+    function buildCodexHtml() {
+      if (!cx) return '<div class="hint-text">暂未加载该武将图鉴数据。</div>';
+      const pa = calcPreviewAttrs(cx, pvBody, pvBook);
+      const wp = cx.weapon;
+      const wpTokens = (wp && wp.tokens) || [];
+      const wpCost = wp && wp.levelItem ? [0, 1, 2, 3, 4, 5].map((i) => {
+        const obj = wp.levelItem[String(i)];
+        return obj ? Object.values(obj)[0] : 1;
+      }) : [1, 1, 1, 2, 2, 3];
+
+      const wpLvlRows = wp ? [1, 2, 3, 4, 5, 6].map((lv) => {
+        const vals = wpTokens.slice(0, 3).map((tk) => tk.values && tk.values.length >= lv ? fmtTokenVal(tk.values[lv - 1], tk.isPct) : null).filter(Boolean);
+        return `<div class="wp-lvl-cell ${lv === pvWp ? 'active' : ''}"><strong>Lv${lv}</strong> (图${wpCost[lv - 1]})<br/>${vals.length ? escHtml(vals.join(' / ')) : '-'}</div>`;
+      }).join('') : '';
+
+      const skillsHtml = (cx.skills || []).map((sk) => `
+        <div class="skill-card ${sk.isBook ? 'book' : ''}">
+          <div class="skill-head">
+            <span>${sk.isBook ? '📖 兵书' : `技能${sk.slot}`} · ${escHtml(sk.name)}</span>
+            <span class="badge ${sk.isBook ? 'badge-gold' : 'badge-muted'}">满${sk.levelMax}级</span>
+          </div>
+          <div class="skill-desc">${escHtml(sk.desc)}</div>
+        </div>
+      `).join('');
+
+      const wpHtml = wp ? `
+        <div class="skill-card weapon">
+          <div class="skill-head">
+            <span>⚔ 专武 · ${escHtml(wp.name)}</span>
+            <span class="badge badge-gold">Lv${pvWp} 预览</span>
+          </div>
+          <div class="skill-desc">${escHtml(wp.desc)}</div>
+          <div class="wp-lvl-grid">${wpLvlRows}</div>
+        </div>
+      ` : '';
+
+      return `
+        <div class="codex-head">
+          ${avatarImgHtml(h.id, h.name, 'hero-avatar hero-avatar-lg')}
+          <div>
+            <div style="font-size:15px;font-weight:800;">${escHtml(h.name)} <span class="badge badge-gold">${escHtml(cx.belong)}·${escHtml(cx.gradientLabel)}</span></div>
+            <div class="hero-sub">主属性：${escHtml(cx.forceType)} · ${escHtml(cx.soldierGradeText)}${cx.season ? ` · S${cx.season}` : ''}</div>
+            <div class="hero-sub">成长：武${cx.growth.force} / 智${cx.growth.brain} / 统${cx.growth.com} / 拆${cx.growth.buildAtk}</div>
+          </div>
+        </div>
+
+        <div class="card compact-card" style="background:var(--surface-2);margin-bottom:10px;">
+          <div class="card-title" style="margin-bottom:4px;"><span>成长预览（50级白板 + 升红加点）</span><span class="badge badge-gold">+${pa.addPts}点</span></div>
+          <div class="slider-row"><span>本体红度</span><input type="range" id="pvBody" min="0" max="5" value="${pvBody}" /><strong>${pvBody}红</strong></div>
+          <div class="slider-row"><span>兵书星级</span><input type="range" id="pvBook" min="0" max="5" value="${pvBook}" /><strong>${pvBook}星</strong></div>
+          <div class="slider-row"><span>专武等级</span><input type="range" id="pvWp" min="1" max="6" value="${pvWp}" /><strong>Lv${pvWp}</strong></div>
+          <div class="stat-grid-4">
+            <div class="stat-box"><div class="val" style="${pa.mainKey==='force'?'color:var(--gold)':'color:var(--text)'}">${pa.force.toFixed(1)}</div><div class="lbl">武力</div></div>
+            <div class="stat-box"><div class="val" style="${pa.mainKey==='brain'?'color:var(--gold)':'color:var(--text)'}">${pa.brain.toFixed(1)}</div><div class="lbl">智力</div></div>
+            <div class="stat-box"><div class="val" style="${pa.mainKey==='com'?'color:var(--gold)':'color:var(--text)'}">${pa.com.toFixed(1)}</div><div class="lbl">统率</div></div>
+            <div class="stat-box"><div class="val" style="color:var(--text)">${pa.buildAtk.toFixed(1)}</div><div class="lbl">拆迁</div></div>
+          </div>
+        </div>
+
+        ${skillsHtml}
+        ${wpHtml}
+      `;
+    }
+
+    function buildCalibHtml() {
+      return `
+        <label class="field-row"><span>已招募本体</span><input type="checkbox" id="cOwned" ${h.owned ? 'checked' : ''} /></label>
+        <label class="field-row"><span>本体红度 (0-5)</span><input type="number" id="cBStar" min="0" max="5" value="${h.bodyStar}" /></label>
+        <label class="field-row"><span>剩余将符</span><input type="number" id="cBSh" min="0" max="999" value="${h.bodyShards}" /></label>
+        <label class="field-row"><span>已解锁兵书</span><input type="checkbox" id="cHasBook" ${h.hasBook ? 'checked' : ''} /></label>
+        <label class="field-row"><span>兵书星级 (0-5)</span><input type="number" id="cKStar" min="0" max="5" value="${h.bookStar}" /></label>
+        <label class="field-row"><span>剩余残卷</span><input type="number" id="cKSh" min="0" max="999" value="${h.bookShards}" /></label>
+        <button class="btn btn-primary btn-full mt-8" id="cSave">保存校准</button>
+      `;
+    }
+
+    function renderDetail(body) {
+      body.innerHTML = `
+        <div class="detail-tabs">
+          <button type="button" class="detail-tab ${detailTab === 'codex' ? 'active' : ''}" data-dtab="codex">技能/兵书/专武/预览</button>
+          <button type="button" class="detail-tab ${detailTab === 'calibrate' ? 'active' : ''}" data-dtab="calibrate">库存校准</button>
+        </div>
+        <div id="detailTabContent">${detailTab === 'codex' ? buildCodexHtml() : buildCalibHtml()}</div>
+      `;
+      body.querySelectorAll('[data-dtab]').forEach((b) => {
+        b.onclick = () => { detailTab = b.dataset.dtab; renderDetail(body); };
+      });
+      if (detailTab === 'codex' && cx) {
+        body.querySelector('#pvBody').oninput = (e) => { pvBody = Number(e.target.value); renderDetail(body); };
+        body.querySelector('#pvBook').oninput = (e) => { pvBook = Number(e.target.value); renderDetail(body); };
+        body.querySelector('#pvWp').oninput = (e) => { pvWp = Number(e.target.value); renderDetail(body); };
+      } else if (detailTab === 'calibrate') {
+        body.querySelector('#cSave').onclick = () => {
+          commitEvent({
+            type: 'hero_calibrate',
+            hero: name,
+            owned: body.querySelector('#cOwned').checked,
+            bodyStar: Number(body.querySelector('#cBStar').value),
+            bodyShards: Number(body.querySelector('#cBSh').value),
+            hasBook: body.querySelector('#cHasBook').checked,
+            bookStar: Number(body.querySelector('#cKStar').value),
+            bookShards: Number(body.querySelector('#cKSh').value),
+          });
+          closeModal();
+          showToast(`${name} 已校准`);
+        };
+      }
+    }
+
+    openModal(`武将详情：${h.name}`, '', renderDetail);
   }
 
   function renderHistoryTab() {
@@ -1931,6 +2081,7 @@
 
   bindEvents();
   render();
+  loadHeroCodex();
   if (isSyncConfigured() && syncCfg.autoSync && navigator.onLine !== false) {
     syncWithGist({ mode: 'auto', silent: true });
   }
