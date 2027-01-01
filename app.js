@@ -1810,8 +1810,16 @@
 
   // Register Service Worker only on HTTP/HTTPS (skip file://)
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    let swRefreshed = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (swRefreshed) return;
+      swRefreshed = true;
+      location.reload();
+    });
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+        if (reg && reg.update) reg.update().catch(() => {});
+      }).catch(() => {});
     });
   }
 
