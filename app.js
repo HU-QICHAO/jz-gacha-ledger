@@ -1,0 +1,1477 @@
+/* 策定九州 · 离线抽卡台账 PWA (零依赖 / 纯事件重放引擎) */
+(function (root) {
+  'use strict';
+
+  const SCHEMA_VERSION = 1;
+  const RULE_VERSION = 1;
+  const APP_VERSION = '1.0.0';
+  const STORAGE_KEY = 'jz_gacha_ledger_v1';
+  const UI_PREF_KEY = 'jz_gacha_ui_pref_v1';
+
+  const STEP_COST = [10, 10, 20, 20, 30]; // 0->1..4->5
+  const CUM_CARDS = [0, 1, 2, 4, 6, 9];
+  const GOLD_PER_SHARD = 48;
+  const GOLD_PER_DAY = 15;
+  const EMPEROR_REF = 400;
+  const CORE_REF = 60;
+  const WISH_REF = 100;
+  const ZHULU_REF = 300;
+  const FACTION_ORDER = ['魏', '蜀', '吴', '群'];
+  const TOP5_TEAMS = new Set(['1队盾', '2队弓', '3队骑', '4队盾', '5队盾']);
+
+  const DEFAULT_QUEUE = [
+    { hero: '周瑜', targetStar: 5, label: '2队弓 · 满书主目标', reserveNote: '含手头通用自选10卷' },
+    { hero: '于吉', targetStar: 3, label: '4队盾 · 最便宜升星节点' },
+    { hero: '典韦', targetStar: 4, label: '3队骑 · 吃专属后补', extraBoxName: '典韦' },
+    { hero: '张角', targetStar: 3, label: '4队盾 · 吃专属后补', extraBoxName: '张角' },
+    { hero: '张飞', targetStar: 4, label: '1队盾 · 下季专属预期' },
+    { hero: '小乔', targetStar: 4, label: '2队弓 · 双满书主线' },
+    { hero: '孙策', targetStar: 3, label: '5队盾 · 破3节点' },
+  ];
+
+  /* ================= Utilities (Beijing UTC+8) ================= */
+  function clone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function nowBeijing(dateObj) {
+    const ms = dateObj ? dateObj.getTime() : Date.now();
+    return new Date(ms + 8 * 3600000);
+  }
+
+  function fmtDate(d) {
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function fmtDateTime(d) {
+    const hh = String(d.getUTCHours()).padStart(2, '0');
+    const mm = String(d.getUTCMinutes()).padStart(2, '0');
+    return `${fmtDate(d)} ${hh}:${mm}`;
+  }
+
+  function addDaysStr(dateStr, delta) {
+    const parts = dateStr.split('-').map(Number);
+    const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + delta));
+    const y = dt.getUTCFullYear();
+    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(dt.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function diffDaysStr(fromStr, toStr) {
+    const a = fromStr.split('-').map(Number);
+    const b = toStr.split('-').map(Number);
+    const t1 = Date.UTC(a[0], a[1] - 1, a[2]);
+    const t2 = Date.UTC(b[0], b[1] - 1, b[2]);
+    return Math.round((t2 - t1) / 86400000);
+  }
+
+  function genId() {
+    return 'ev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+  }
+
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /* ================= Hero Math ================= */
+  function heroProgressNum(owned, star, shards) {
+    if (!owned) return null;
+    if (star >= 5) return 5;
+    const need = STEP_COST[star] || 30;
+    return Math.floor((star + shards / need) * 100 + 1e-6) / 100;
+  }
+
+  function heroRedCards(h) {
+    const bodyRed = h.owned ? h.bodyStar : 0;
+    const bookRed = h.hasBook ? h.bookStar : 0;
+    const red = bodyRed + bookRed;
+    const bodyCards = h.owned ? 1 + (CUM_CARDS[h.bodyStar] || 0) + Math.floor(h.bodyShards / 10) : 0;
+    const bookCards = h.hasBook ? 1 + (CUM_CARDS[h.bookStar] || 0) + Math.floor(h.bookShards / 10) : 0;
+    return { red, cards: bodyCards + bookCards, bodyCards, bookCards };
+  }
+
+  function shardsNeededTo(curStar, curShards, targetStar) {
+    if (curStar >= targetStar) return 0;
+    let total = 0;
+    for (let s = curStar; s < targetStar && s < 5; s++) {
+      total += STEP_COST[s];
+    }
+    return Math.max(0, total - curShards);
+  }
+
+  function tryUpgradeHeroPart(h, part) {
+    const isBody = part === 'body';
+    if (isBody) {
+      if (!h.owned) return false;
+      let upgraded = false;
+      while (h.bodyStar < 5 && h.bodyShards >= STEP_COST[h.bodyStar]) {
+        h.bodyShards -= STEP_COST[h.bodyStar];
+        h.bodyStar += 1;
+        upgraded = true;
+      }
+      return upgraded;
+    }
+    if (!h.hasBook) return false;
+    let upgraded = false;
+    while (h.bookStar < 5 && h.bookShards >= STEP_COST[h.bookStar]) {
+      h.bookShards -= STEP_COST[h.bookStar];
+      h.bookStar += 1;
+      upgraded = true;
+    }
+    return upgraded;
+  }
+
+  function createEmptyLedger(todayStr) {
+    const t = todayStr || fmtDate(nowBeijing());
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      ruleVersion: RULE_VERSION,
+      appVersion: APP_VERSION,
+      baseSnapshot: {
+        asOf: `${t} 00:00`,
+        asOfDate: t,
+        seasonName: '未命名赛季',
+        seasonStartDate: t,
+        pools: {
+          main: { emperorPity: 0, corePity: 0, lastEmperor: null, lastCore: null },
+          directed: { pity: 0, target: '未设置' },
+          wish: { pity: null, target: '未设置' },
+          zhulu: { draws: 0, claimed200: false, claimed300: false, note: '逐鹿300抽' },
+        },
+        goldContract: 0,
+        dailyDraws: {},
+        boxes: { universalCore: 0, exclusiveBook: {} },
+        heroes: [],
+        historyDrops: [],
+      },
+      events: [],
+      redoStack: [],
+      goldDays: {},
+      settings: {
+        autoGoldEnabled: true,
+        stopGoldFromDate: '',
+        lastExportEventId: null,
+        lastExportAt: '',
+      },
+    };
+  }
+
+  /* ================= Pure Event Replay Engine ================= */
+  function syncGoldDays(ledger, todayStr) {
+    if (!ledger.settings || !ledger.settings.autoGoldEnabled) return [];
+    const start = ledger.baseSnapshot.asOfDate;
+    if (!start || start >= todayStr) return [];
+    const stop = ledger.settings.stopGoldFromDate || '';
+    const added = [];
+    let cur = addDaysStr(start, 1);
+    let guard = 0;
+    while (cur <= todayStr && guard < 400) {
+      if (stop && cur >= stop) break;
+      if (!(cur in ledger.goldDays)) {
+        ledger.goldDays[cur] = 'auto';
+        added.push(cur);
+      }
+      cur = addDaysStr(cur, 1);
+      guard++;
+    }
+    return added;
+  }
+
+  function applyDropToHero(heroMap, heroName, part, amount, autoUpgrade) {
+    const h = heroMap[heroName];
+    if (!h) return false;
+    let unlocked = false;
+    if (part === 'body') {
+      if (!h.owned) {
+        h.owned = true;
+        h.bodyStar = 0;
+        h.bodyShards = Math.max(0, amount - 10);
+        unlocked = true;
+      } else {
+        h.bodyShards += amount;
+      }
+      if (autoUpgrade) tryUpgradeHeroPart(h, 'body');
+    } else if (part === 'book') {
+      if (!h.hasBook) {
+        h.hasBook = true;
+        h.bookStar = 0;
+        h.bookShards = Math.max(0, amount - 10);
+        unlocked = true;
+      } else {
+        h.bookShards += amount;
+      }
+      if (autoUpgrade) tryUpgradeHeroPart(h, 'book');
+    }
+    return unlocked;
+  }
+
+  function computeState(ledger, nowDateStr) {
+    const snap = clone(ledger.baseSnapshot);
+    const today = nowDateStr || fmtDate(nowBeijing());
+    const events = Array.isArray(ledger.events) ? ledger.events : [];
+    const goldDays = ledger.goldDays || {};
+
+    const heroMap = {};
+    for (const h of snap.heroes) heroMap[h.name] = h;
+
+    const pools = snap.pools;
+    const dailyDraws = snap.dailyDraws || {};
+    let gold = snap.goldContract || 0;
+    const boxes = snap.boxes || { universalCore: 0, exclusiveBook: {} };
+    if (!boxes.exclusiveBook) boxes.exclusiveBook = {};
+
+    const historyDrops = (snap.historyDrops || []).slice();
+
+    // Gold days strictly after baseSnapshot.asOfDate (avoid double counting base date!)
+    const goldDayKeys = Object.keys(goldDays).sort();
+    for (const d of goldDayKeys) {
+      if (d > snap.asOfDate) {
+        const st = goldDays[d];
+        if (st === 'auto' || st === 'confirmed') gold += GOLD_PER_DAY;
+      } else if (d === snap.asOfDate) {
+        // Base snapshot already includes today's +15; if marked skipped, deduct 15!
+        if (goldDays[d] === 'skipped') gold -= GOLD_PER_DAY;
+      }
+    }
+
+    // Replay events in order
+    for (const ev of events) {
+      const evDate = (ev.at || '').slice(0, 10) || today;
+
+      if (ev.type === 'draw') {
+        const n = Math.max(0, Number(ev.count) || 0);
+        if (ev.pool === 'main') {
+          pools.main.emperorPity += n;
+          pools.main.corePity += n;
+          dailyDraws[evDate] = (dailyDraws[evDate] || 0) + n;
+        } else if (ev.pool === 'directed') {
+          pools.directed.pity += n;
+        } else if (ev.pool === 'wish') {
+          pools.wish.pity = (pools.wish.pity == null ? 0 : pools.wish.pity) + n;
+        } else if (ev.pool === 'zhulu') {
+          pools.zhulu.draws += n;
+        }
+      } else if (ev.type === 'drop') {
+        const pool = ev.pool || 'main';
+        const isNewDraw = !!ev.addOne;
+        const tail = Math.max(0, Number(ev.tail) || 0);
+        const hName = ev.hero;
+        const part = ev.part || 'book';
+        const dropTier = ev.dropTier || 'core';
+
+        if (pool === 'main') {
+          if (isNewDraw) {
+            pools.main.emperorPity += 1;
+            pools.main.corePity += 1;
+            dailyDraws[evDate] = (dailyDraws[evDate] || 0) + 1;
+          }
+          // Exact interval calculation:
+          // If marking an already-counted batch with `tail` draws AFTER the drop:
+          //   interval = pity_before_reset - tail
+          const empInt = Math.max(1, pools.main.emperorPity - tail);
+          const coreInt = Math.max(1, pools.main.corePity - tail);
+          if (dropTier === 'emperor') {
+            pools.main.lastEmperor = { name: `${hName}${part === 'body' ? '本体' : '兵书'}`, interval: empInt, at: ev.at };
+            pools.main.emperorPity = tail;
+            pools.main.corePity = tail;
+            historyDrops.push({ at: ev.at, pool: 'main', type: 'emperor', hero: hName, part, interval: empInt, coreInterval: coreInt, note: ev.note || (isNewDraw ? '新增1抽出货' : `批内出货(余${tail})`) });
+          } else {
+            pools.main.lastCore = { name: `${hName}${part === 'body' ? '本体' : '兵书'}`, interval: coreInt, at: ev.at };
+            pools.main.corePity = tail;
+            historyDrops.push({ at: ev.at, pool: 'main', type: 'core', hero: hName, part, interval: coreInt, note: ev.note || (isNewDraw ? '新增1抽出货' : `批内出货(余${tail})`) });
+          }
+        } else if (pool === 'directed') {
+          if (isNewDraw) pools.directed.pity += 1;
+          if (ev.resetDirected) pools.directed.pity = tail;
+          historyDrops.push({ at: ev.at, pool: 'directed', type: 'core', hero: hName, part, interval: null, note: ev.note || '定向池出货' });
+        } else if (pool === 'wish') {
+          if (isNewDraw) pools.wish.pity = (pools.wish.pity == null ? 0 : pools.wish.pity) + 1;
+          if (ev.resetWish) pools.wish.pity = tail;
+          historyDrops.push({ at: ev.at, pool: 'wish', type: dropTier, hero: hName, part, interval: null, note: ev.note || '心愿100出货' });
+        } else if (pool === 'zhulu') {
+          if (isNewDraw) pools.zhulu.draws += 1;
+          historyDrops.push({ at: ev.at, pool: 'zhulu', type: dropTier, hero: hName, part, interval: null, note: ev.note || '逐鹿池出货' });
+        }
+
+        applyDropToHero(heroMap, hName, part, 10, !!ev.autoUpgrade);
+      } else if (ev.type === 'shard') {
+        const buyShards = Math.max(0, Number(ev.buyShards != null ? ev.buyShards : ev.amount) || 0);
+        const availUniv = Math.max(0, boxes.universalCore || 0);
+        const reqUniv = ev.useUniversalCount != null ? Math.max(0, Math.floor(Number(ev.useUniversalCount) || 0)) : (ev.useUniversalCore ? 1 : 0);
+        const usedUniv = Math.min(availUniv, reqUniv);
+        boxes.universalCore = availUniv - usedUniv;
+
+        let usedExcl = 0;
+        if (ev.useExclusiveBook) {
+          const availExcl = Math.max(0, boxes.exclusiveBook[ev.useExclusiveBook] || 0);
+          const reqExcl = ev.useExclusiveCount != null ? Math.max(0, Math.floor(Number(ev.useExclusiveCount) || 0)) : 1;
+          usedExcl = Math.min(availExcl, reqExcl);
+          boxes.exclusiveBook[ev.useExclusiveBook] = availExcl - usedExcl;
+        }
+        const totalAdd = ev.useUniversalCount != null || ev.useExclusiveCount != null
+          ? buyShards + usedUniv * 10 + usedExcl * 10
+          : Math.max(0, Number(ev.amount) || 0);
+        if (ev.goldDelta) gold += Number(ev.goldDelta) || 0;
+        applyDropToHero(heroMap, ev.hero, ev.part || 'book', totalAdd, !!ev.autoUpgrade);
+      } else if (ev.type === 'gold_adjust') {
+        gold += Number(ev.delta) || 0;
+      } else if (ev.type === 'box_adjust') {
+        if (ev.kind === 'universalCore') {
+          boxes.universalCore = Math.max(0, (boxes.universalCore || 0) + (Number(ev.delta) || 0));
+        } else if (ev.kind === 'exclusiveBook' && ev.hero) {
+          boxes.exclusiveBook[ev.hero] = Math.max(0, (boxes.exclusiveBook[ev.hero] || 0) + (Number(ev.delta) || 0));
+        }
+      } else if (ev.type === 'zhulu_claim') {
+        if (ev.milestone === 200 && !pools.zhulu.claimed200 && pools.zhulu.draws >= 200) {
+          pools.zhulu.claimed200 = true;
+        }
+        if (ev.milestone === 300 && !pools.zhulu.claimed300 && pools.zhulu.draws >= 300) {
+          pools.zhulu.claimed300 = true;
+          if (ev.addUniversalBox) boxes.universalCore = (boxes.universalCore || 0) + 1;
+        }
+      } else if (ev.type === 'hero_calibrate') {
+        const h = heroMap[ev.hero];
+        if (h) {
+          h.owned = !!ev.owned;
+          h.bodyStar = Math.max(0, Math.min(5, Number(ev.bodyStar) || 0));
+          h.bodyShards = Math.max(0, Number(ev.bodyShards) || 0);
+          h.hasBook = !!ev.hasBook;
+          h.bookStar = Math.max(0, Math.min(5, Number(ev.bookStar) || 0));
+          h.bookShards = Math.max(0, Number(ev.bookShards) || 0);
+        }
+      } else if (ev.type === 'wish_set') {
+        pools.wish.pity = ev.pity === null || ev.pity === '' ? null : Math.max(0, Number(ev.pity) || 0);
+      }
+    }
+
+    // Aggregates
+    const last7Days = [];
+    let last7Sum = 0;
+    for (let i = 6; i >= 0; i--) {
+      const ds = addDaysStr(today, -i);
+      const val = dailyDraws[ds] || 0;
+      last7Days.push({ date: ds, label: ds.slice(5), count: val });
+      last7Sum += val;
+    }
+    const todayDraws = dailyDraws[today] || 0;
+    const avg7 = Math.round((last7Sum / 7) * 10) / 10;
+    const seasonDay = snap.seasonStartDate ? Math.max(1, diffDaysStr(snap.seasonStartDate, today) + 1) : 1;
+
+    // Hero totals
+    let empRed = 0, empCards = 0, coreRed = 0, coreCards = 0;
+    const factionStats = { 魏: { red: 0, cards: 0 }, 蜀: { red: 0, cards: 0 }, 吴: { red: 0, cards: 0 }, 群: { red: 0, cards: 0 } };
+    for (const h of snap.heroes) {
+      const rc = heroRedCards(h);
+      if (h.tier === '皇') { empRed += rc.red; empCards += rc.cards; }
+      else { coreRed += rc.red; coreCards += rc.cards; }
+      if (factionStats[h.faction]) {
+        factionStats[h.faction].red += rc.red;
+        factionStats[h.faction].cards += rc.cards;
+      }
+    }
+
+    // Three dragons (刘备/曹操/孙权 满5星兵书)
+    const dragonNames = ['孙权', '刘备', '曹操'];
+    const dragons = dragonNames.map((name) => {
+      const h = heroMap[name];
+      if (!h) return { name, progress: 0, gapShards: 90, gapCards: 9, done: false };
+      const gap = h.hasBook ? shardsNeededTo(h.bookStar, h.bookShards, 5) : 100;
+      return {
+        name,
+        progress: h.hasBook ? heroProgressNum(true, h.bookStar, h.bookShards) : 0,
+        star: h.hasBook ? h.bookStar : 0,
+        shards: h.hasBook ? h.bookShards : 0,
+        gapShards: gap,
+        gapCards: Math.ceil(gap / 10),
+        done: h.hasBook && h.bookStar >= 5,
+      };
+    });
+    const dragonGapShards = dragons.reduce((s, d) => s + d.gapShards, 0);
+    const dragonDoneCount = dragons.filter((d) => d.done).length;
+
+    // Zhou Yu 4->5 book goal (two paths)
+    const zy = heroMap['周瑜'];
+    const zyRawGapShards = zy ? (zy.hasBook ? shardsNeededTo(zy.bookStar, zy.bookShards, 5) : 100) : 0;
+    const zyUnivShards = Math.min(zyRawGapShards, (boxes.universalCore || 0) * 10);
+    const zyNeedShardsPure = Math.max(0, zyRawGapShards - zyUnivShards);
+    const zyNeedGoldPure = zyNeedShardsPure * GOLD_PER_SHARD;
+    const zyGapGoldPure = Math.max(0, zyNeedGoldPure - gold);
+    const zyDaysPure = Math.ceil(zyGapGoldPure / GOLD_PER_DAY);
+
+    const zyNeedShardsPlus10 = Math.max(0, zyNeedShardsPure - 10);
+    const zyNeedGoldPlus10 = zyNeedShardsPlus10 * GOLD_PER_SHARD;
+    const zyGapGoldPlus10 = Math.max(0, zyNeedGoldPlus10 - gold);
+    const zyDaysPlus10 = Math.ceil(zyGapGoldPlus10 / GOLD_PER_DAY);
+
+    // Upgrade queue
+    const queue = DEFAULT_QUEUE.map((q) => {
+      const h = heroMap[q.hero];
+      if (!h) return null;
+      const done = h.hasBook && h.bookStar >= q.targetStar;
+      const rawGap = h.hasBook ? shardsNeededTo(h.bookStar, h.bookShards, q.targetStar) : 10;
+      const useUniversalCount = q.hero === '周瑜' ? Math.floor(zyUnivShards / 10) : 0;
+      const availExcl = q.extraBoxName ? Math.max(0, boxes.exclusiveBook[q.extraBoxName] || 0) : 0;
+      const useExclusiveCount = Math.min(availExcl, Math.floor(Math.max(0, rawGap - useUniversalCount * 10) / 10));
+      const boxCnt = q.hero === '周瑜' ? useUniversalCount : useExclusiveCount;
+      const afterBox = Math.max(0, rawGap - useUniversalCount * 10 - useExclusiveCount * 10);
+      const needGold = afterBox * GOLD_PER_SHARD;
+      const gapGold = Math.max(0, needGold - gold);
+      const canNow = !done && gold >= needGold;
+      return {
+        ...q,
+        curStar: h.hasBook ? h.bookStar : 0,
+        curShards: h.hasBook ? h.bookShards : 0,
+        rawGap,
+        afterBox,
+        boxCnt,
+        useUniversalCount,
+        useExclusiveCount,
+        needGold,
+        gapGold,
+        days: Math.ceil(gapGold / GOLD_PER_DAY),
+        done,
+        canNow,
+        conflictsZhouYu: canNow && q.hero !== '周瑜' && zyGapGoldPure > 0,
+      };
+    }).filter(Boolean);
+
+    return {
+      today,
+      seasonName: snap.seasonName,
+      seasonStartDate: snap.seasonStartDate,
+      seasonDay,
+      pools,
+      gold,
+      todayGoldStatus: goldDays[today] || 'none',
+      dailyDraws,
+      last7Days,
+      last7Sum,
+      todayDraws,
+      avg7,
+      boxes,
+      heroes: snap.heroes,
+      heroMap,
+      totals: {
+        empRed, empCards, coreRed, coreCards,
+        totalRed: empRed + coreRed,
+        totalCards: empCards + coreCards,
+        factionStats,
+      },
+      dragons,
+      dragonGapShards,
+      dragonGapCards: Math.ceil(dragonGapShards / 10),
+      dragonDoneCount,
+      zhouyu: {
+        exists: !!zy,
+        curStar: zy && zy.hasBook ? zy.bookStar : 0,
+        curShards: zy && zy.hasBook ? zy.bookShards : 0,
+        rawGapShards: zyRawGapShards,
+        univShards: zyUnivShards,
+        needGoldPure: zyNeedGoldPure,
+        gapGoldPure: zyGapGoldPure,
+        daysPure: zyDaysPure,
+        needGoldPlus10: zyNeedGoldPlus10,
+        gapGoldPlus10: zyGapGoldPlus10,
+        daysPlus10: zyDaysPlus10,
+      },
+      queue,
+      historyDrops,
+    };
+  }
+
+  /* ================= Markdown Export Generators ================= */
+  function generateBroadcastMd(state, lastEv) {
+    const dt = nowBeijing();
+    const ts = fmtDateTime(dt);
+    const titleSuffix = lastEv ? describeEventShort(lastEv) : '当前快照';
+    const goldNote = state.todayGoldStatus === 'skipped'
+      ? '今日标记未购（已冲回15）'
+      : (state.todayGoldStatus === 'confirmed' ? '今日已确认 +15' : '今日跨日预记 +15');
+    const lastEmp = state.pools.main.lastEmperor
+      ? `${state.pools.main.lastEmperor.name} ${state.pools.main.lastEmperor.interval} 抽`
+      : '暂无';
+    const lastCore = state.pools.main.lastCore
+      ? `${state.pools.main.lastCore.name} ${state.pools.main.lastCore.interval} 抽`
+      : '暂无';
+    return [
+      `**${ts} · 北京时间（UTC+8）｜抽卡记录更新（${titleSuffix}）**`,
+      ``,
+      `| 核心看板 | 最新状态 | 变动 / 参考 |`,
+      `|---|---|---|`,
+      `| **三皇水位** | **${state.pools.main.emperorPity}** | 距 400 参考线 \`${EMPEROR_REF - state.pools.main.emperorPity}\` 抽（上次：${lastEmp}） |`,
+      `| **共享核心水位** | **${state.pools.main.corePity}** | 距 60 参考线 \`${CORE_REF - state.pools.main.corePity}\` 抽（上次：${lastCore}） |`,
+      `| **金契余额** | **${state.gold} 枚** | ${goldNote} |`,
+      ``,
+      `### 抽卡统计`,
+      `- 当日累计：\`${state.todayDraws}\` 抽｜近 7 天：\`${state.last7Sum}\` 抽（日均 \`${state.avg7.toFixed(1)}\` 抽/天）｜赛季第 \`${state.seasonDay}\` 天`,
+      `- 独立池：定向 \`${state.pools.directed.pity}\`｜心愿 \`${state.pools.wish.pity == null ? '待同步' : state.pools.wish.pity}\`｜S10逐鹿 \`${state.pools.zhulu.draws}\``,
+      ``,
+      `### 养成与当前目标`,
+      `- 总养成：\`${state.totals.totalRed} 红 / ${state.totals.totalCards} 张\`（皇 ${state.totals.empRed} 红 ${state.totals.empCards} 张 · 核心 ${state.totals.coreRed} 红 ${state.totals.coreCards} 张）`,
+      `- 周瑜兵书（${state.zhouyu.curStar}→5 星）：尚缺 \`${state.zhouyu.gapGoldPure}\` 金契（约 ${state.zhouyu.daysPure} 天）；叠加 S10 300 抽通用书 10 卷仅缺 \`${state.zhouyu.gapGoldPlus10}\` 金契（约 ${state.zhouyu.daysPlus10} 天）`,
+    ].join('\n');
+  }
+
+  function describeEventShort(ev) {
+    if (!ev) return '';
+    const pMap = { main: '大池', directed: '定向', wish: '心愿', zhulu: '逐鹿' };
+    if (ev.type === 'draw') return `${pMap[ev.pool] || ''} +${ev.count}`;
+    if (ev.type === 'drop') return `${pMap[ev.pool] || ''} 出${ev.hero}${ev.part === 'body' ? '本体' : '兵书'}${ev.addOne ? '(+1抽)' : ev.tail > 0 ? `(余${ev.tail})` : ''}`;
+    if (ev.type === 'shard') return `${ev.hero}${ev.part === 'body' ? '将符' : '残卷'}+${ev.amount}${ev.goldDelta ? `(${ev.goldDelta}金契)` : ''}`;
+    if (ev.type === 'gold_adjust') return `金契 ${ev.delta >= 0 ? '+' : ''}${ev.delta}`;
+    if (ev.type === 'hero_calibrate') return `校准 ${ev.hero}`;
+    if (ev.type === 'zhulu_claim') return `领取逐鹿${ev.milestone}抽`;
+    if (ev.type === 'wish_set') return `心愿设为${ev.pity == null ? '待同步' : ev.pity}`;
+    return ev.type;
+  }
+
+  function generateDeltaMd(ledger, state) {
+    const lastId = ledger.settings && ledger.settings.lastExportEventId;
+    let startIdx = 0;
+    if (lastId) {
+      const idx = ledger.events.findIndex((e) => e.id === lastId);
+      if (idx >= 0) startIdx = idx + 1;
+    }
+    const delta = ledger.events.slice(startIdx);
+    const lines = [`### 增量流水（共 ${delta.length} 笔，截至 ${fmtDateTime(nowBeijing())}）`];
+    if (delta.length === 0) {
+      lines.push('- 无新增记录');
+    } else {
+      for (const ev of delta) {
+        lines.push(`- \`${ev.at}\` ｜ ${describeEventShort(ev)}`);
+      }
+    }
+    lines.push('', generateBroadcastMd(state, delta[delta.length - 1] || null));
+    return lines.join('\n');
+  }
+
+  function validateLedger(obj) {
+    if (!obj || typeof obj !== 'object') return 'JSON 顶层不是对象';
+    if (!obj.baseSnapshot || typeof obj.baseSnapshot !== 'object') return '缺少 baseSnapshot';
+    const bs = obj.baseSnapshot;
+    if (!bs.pools || typeof bs.pools !== 'object' || !bs.pools.main) return '缺少 baseSnapshot.pools.main';
+    if (!Array.isArray(bs.heroes)) return 'baseSnapshot.heroes 不是数组';
+    if (!Array.isArray(obj.events)) return 'events 不是数组';
+    if (typeof bs.pools.main.emperorPity !== 'number' || typeof bs.pools.main.corePity !== 'number') {
+      return '大卡池水位必须是数字';
+    }
+    return null;
+  }
+
+  function normalizeLedger(raw) {
+    const obj = clone(raw);
+    obj.schemaVersion = SCHEMA_VERSION;
+    obj.ruleVersion = RULE_VERSION;
+    obj.appVersion = APP_VERSION;
+    if (!Array.isArray(obj.redoStack)) obj.redoStack = [];
+    if (!obj.goldDays || typeof obj.goldDays !== 'object') obj.goldDays = {};
+    if (!obj.settings || typeof obj.settings !== 'object') obj.settings = {};
+    if (typeof obj.settings.autoGoldEnabled !== 'boolean') obj.settings.autoGoldEnabled = true;
+    if (typeof obj.settings.stopGoldFromDate !== 'string') obj.settings.stopGoldFromDate = '';
+    if (typeof obj.settings.lastExportAt !== 'string') obj.settings.lastExportAt = '';
+    if (obj.settings.lastExportEventId === undefined) obj.settings.lastExportEventId = null;
+    if (!obj.baseSnapshot.dailyDraws || typeof obj.baseSnapshot.dailyDraws !== 'object') obj.baseSnapshot.dailyDraws = {};
+    if (!obj.baseSnapshot.boxes || typeof obj.baseSnapshot.boxes !== 'object') obj.baseSnapshot.boxes = { universalCore: 0, exclusiveBook: {} };
+    if (!obj.baseSnapshot.boxes.exclusiveBook || typeof obj.baseSnapshot.boxes.exclusiveBook !== 'object') obj.baseSnapshot.boxes.exclusiveBook = {};
+    if (!Array.isArray(obj.baseSnapshot.historyDrops)) obj.baseSnapshot.historyDrops = [];
+    return obj;
+  }
+
+  function deleteEventCascade(lgr, id) {
+    const removedIds = new Set([id]);
+    for (const e of lgr.events) {
+      if (e.batchId && removedIds.has(e.batchId)) removedIds.add(e.id);
+    }
+    lgr.events = lgr.events.filter((e) => !removedIds.has(e.id));
+    lgr.redoStack = [];
+    return removedIds.size;
+  }
+
+  // Node.js export for unit tests
+  const CoreAPI = {
+    SCHEMA_VERSION,
+    RULE_VERSION,
+    APP_VERSION,
+    STEP_COST,
+    CUM_CARDS,
+    GOLD_PER_SHARD,
+    GOLD_PER_DAY,
+    heroProgressNum,
+    heroRedCards,
+    shardsNeededTo,
+    createEmptyLedger,
+    syncGoldDays,
+    computeState,
+    validateLedger,
+    normalizeLedger,
+    deleteEventCascade,
+    generateBroadcastMd,
+    generateDeltaMd,
+    describeEventShort,
+  };
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = CoreAPI;
+  }
+  if (typeof window === 'undefined') return;
+
+  /* ================= Browser UI Application ================= */
+  let ledger = loadLedger();
+  let uiPref = loadUiPref();
+  let activeTab = uiPref.tab || 'draw';
+  let activePool = uiPref.pool || 'main';
+  let activeFaction = 'ALL';
+  let activeHistFilter = 'ALL';
+  let zyMode = uiPref.zyMode || 'pure'; // 'pure' | 'plus10'
+  let currentState = null;
+
+  function loadUiPref() {
+    try {
+      return JSON.parse(localStorage.getItem(UI_PREF_KEY) || '{}');
+    } catch { return {}; }
+  }
+  function saveUiPref() {
+    try { localStorage.setItem(UI_PREF_KEY, JSON.stringify({ tab: activeTab, pool: activePool, zyMode })); } catch {}
+  }
+
+  function loadLedger() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.baseSnapshot && Array.isArray(parsed.events)) {
+          return parsed;
+        }
+      }
+    } catch {}
+    if (window.__EMBEDDED_INITIAL_LEDGER__) {
+      return clone(window.__EMBEDDED_INITIAL_LEDGER__);
+    }
+    return createEmptyLedger();
+  }
+
+  function persistLedger() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
+      const dot = document.getElementById('saveIndicator');
+      if (dot) dot.textContent = '离线已保存';
+    } catch (e) {
+      showToast('本地存储已满或被禁用，请及时导出 JSON');
+    }
+  }
+
+  function commitEvent(ev) {
+    ledger.events.push({ id: genId(), at: fmtDateTime(nowBeijing()), ...ev });
+    ledger.redoStack = [];
+    persistLedger();
+    render();
+    if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
+  }
+
+  function undo() {
+    if (!ledger.events.length) return;
+    const popped = ledger.events.pop();
+    ledger.redoStack.push(popped);
+    persistLedger();
+    render();
+    showToast(`已撤销：${describeEventShort(popped)}`);
+  }
+
+  function redo() {
+    if (!ledger.redoStack.length) return;
+    const ev = ledger.redoStack.pop();
+    ledger.events.push(ev);
+    persistLedger();
+    render();
+    showToast(`已重做：${describeEventShort(ev)}`);
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.add('hidden'), 1800);
+  }
+
+  function openModal(title, html, onMount) {
+    document.getElementById('modalTitle').textContent = title;
+    const body = document.getElementById('modalBody');
+    body.innerHTML = html;
+    document.getElementById('modalBackdrop').classList.remove('hidden');
+    if (onMount) onMount(body);
+  }
+
+  function closeModal() {
+    document.getElementById('modalBackdrop').classList.add('hidden');
+  }
+
+  function copyText(text, successMsg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(
+        () => showToast(successMsg || '已复制'),
+        () => fallbackCopy(text, successMsg)
+      );
+    } else {
+      fallbackCopy(text, successMsg);
+    }
+  }
+  function fallbackCopy(text, successMsg) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); showToast(successMsg || '已复制'); }
+    catch { showToast('复制失败，请手动复制'); }
+    document.body.removeChild(ta);
+  }
+
+  /* ================= Rendering ================= */
+  function render() {
+    const now = nowBeijing();
+    const today = fmtDate(now);
+    const newlyAddedGold = syncGoldDays(ledger, today);
+    if (newlyAddedGold.length > 0) {
+      persistLedger();
+      showToast(`已自动预记 ${newlyAddedGold.length} 天金契（+${newlyAddedGold.length * GOLD_PER_DAY}）`);
+    }
+
+    currentState = computeState(ledger, today);
+    document.getElementById('seasonBadge').textContent = `${currentState.seasonName} · 第${currentState.seasonDay}天`;
+    document.getElementById('clockText').textContent = `北京时间 ${fmtDateTime(now).slice(5)}`;
+
+    // Tabs visibility
+    document.querySelectorAll('.tab-view').forEach((el) => el.classList.toggle('active', el.id === `tab-${activeTab}`));
+    document.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.tab === activeTab));
+    document.getElementById('drawDock').classList.toggle('hidden', activeTab !== 'draw');
+
+    renderDrawTab();
+    renderHeroesTab();
+    renderHistoryTab();
+    renderSettingsTab();
+  }
+
+  function renderDrawTab() {
+    const s = currentState;
+    document.querySelectorAll('.pool-tab').forEach((b) => b.classList.toggle('active', b.dataset.pool === activePool));
+
+    const poolEl = document.getElementById('poolContent');
+    const dropRow = document.getElementById('dropBtnsRow');
+
+    if (activePool === 'main') {
+      const empGap = EMPEROR_REF - s.pools.main.emperorPity;
+      const coreGap = CORE_REF - s.pools.main.corePity;
+      const empPct = Math.min(100, (s.pools.main.emperorPity / EMPEROR_REF) * 100);
+      const corePct = Math.min(100, (s.pools.main.corePity / CORE_REF) * 100);
+      const lastE = s.pools.main.lastEmperor ? `上次：${s.pools.main.lastEmperor.name} ${s.pools.main.lastEmperor.interval}抽` : '上次：暂无';
+      const lastC = s.pools.main.lastCore ? `上次：${s.pools.main.lastCore.name} ${s.pools.main.lastCore.interval}抽` : '上次：暂无';
+      poolEl.innerHTML = `
+        <div class="pity-grid">
+          <div class="pity-card emperor">
+            <div class="pity-label">三皇水位</div>
+            <div class="pity-value">${s.pools.main.emperorPity}</div>
+            <div class="pity-meta">${empGap >= 0 ? `距400参考线 ${empGap}抽` : `已超400线 +${-empGap}抽`}</div>
+            <div class="pity-last">${escHtml(lastE)}</div>
+            <div class="progress-track"><div class="progress-fill fill-gold" style="width:${empPct}%"></div></div>
+          </div>
+          <div class="pity-card core">
+            <div class="pity-label">共享核心水位</div>
+            <div class="pity-value">${s.pools.main.corePity}</div>
+            <div class="pity-meta">${coreGap >= 0 ? `距60参考线 ${coreGap}抽` : `已超60线 +${-coreGap}抽`}</div>
+            <div class="pity-last">${escHtml(lastC)}</div>
+            <div class="progress-track"><div class="progress-fill fill-purple" style="width:${corePct}%"></div></div>
+          </div>
+        </div>`;
+      dropRow.innerHTML = `
+        <button class="drop-btn drop-btn-core" id="btnDropCore">出核心</button>
+        <button class="drop-btn drop-btn-emp" id="btnDropEmperor">出三皇</button>`;
+      document.getElementById('btnDropCore').onclick = () => openDropModal('main', 'core');
+      document.getElementById('btnDropEmperor').onclick = () => openDropModal('main', 'emperor');
+    } else if (activePool === 'directed') {
+      poolEl.innerHTML = `
+        <div class="pity-grid">
+          <div class="pity-card single directed">
+            <div class="pity-label">定向卡池水位（与大卡池物理隔离）</div>
+            <div class="pity-value">${s.pools.directed.pity}</div>
+            <div class="pity-meta">当前锁定：${escHtml(s.pools.directed.target || '周瑜')}</div>
+          </div>
+        </div>`;
+      dropRow.innerHTML = `
+        <button class="drop-btn drop-btn-core" id="btnDropDirBook">出周瑜兵书</button>
+        <button class="drop-btn drop-btn-emp" id="btnDropDirBody">出周瑜本体/其他</button>`;
+      document.getElementById('btnDropDirBook').onclick = () => openDropModal('directed', 'core', '周瑜', 'book');
+      document.getElementById('btnDropDirBody').onclick = () => openDropModal('directed', 'core', '周瑜', 'body');
+    } else if (activePool === 'wish') {
+      const wp = s.pools.wish.pity;
+      const pct = wp == null ? 0 : Math.min(100, (wp / WISH_REF) * 100);
+      poolEl.innerHTML = `
+        <div class="pity-grid">
+          <div class="pity-card single wish">
+            <div class="pity-label">心愿招募（100抽必出 · 跨赛季保留）</div>
+            <div class="pity-value">${wp == null ? '待同步' : wp}</div>
+            <div class="pity-meta">锁定目标：${escHtml(s.pools.wish.target || '孙权兵书')} ${wp != null ? `· 距100差 ${Math.max(0, WISH_REF - wp)}抽` : '· 可在设置补录起始值'}</div>
+            <div class="progress-track"><div class="progress-fill fill-cyan" style="width:${pct}%"></div></div>
+          </div>
+        </div>`;
+      dropRow.innerHTML = `
+        <button class="drop-btn drop-btn-cyan" id="btnWishDrop">心愿出货(孙权兵书)</button>
+        <button class="drop-btn drop-btn-emp" id="btnWishInitQuick">补录起始值</button>`;
+      document.getElementById('btnWishDrop').onclick = () => openDropModal('wish', 'emperor', '孙权', 'book');
+      document.getElementById('btnWishInitQuick').onclick = () => {
+        openModal('补录心愿起始水位', `
+          <input type="number" class="modal-input" id="mWishVal" min="0" max="100" value="${wp == null ? 0 : wp}" />
+          <button class="btn btn-primary btn-full" id="mWishSave">确认设置</button>
+        `, (body) => {
+          body.querySelector('#mWishSave').onclick = () => {
+            const v = Number(body.querySelector('#mWishVal').value);
+            commitEvent({ type: 'wish_set', pity: isNaN(v) ? null : v });
+            closeModal();
+          };
+        });
+      };
+    } else {
+      const zd = s.pools.zhulu.draws;
+      const pct = Math.min(100, (zd / ZHULU_REF) * 100);
+      poolEl.innerHTML = `
+        <div class="pity-grid">
+          <div class="pity-card single zhulu">
+            <div class="pity-label">S10 逐鹿英豪卡池（300抽重置）</div>
+            <div class="pity-value">${zd}</div>
+            <div class="pity-meta">200抽夏侯惇1+1 ${s.pools.zhulu.claimed200 ? '✅已领' : '⏳未领'} · 300抽通用兵书10卷 ${s.pools.zhulu.claimed300 ? '✅已领' : '⏳未领'}</div>
+            <div class="progress-track"><div class="progress-fill fill-green" style="width:${pct}%"></div></div>
+          </div>
+        </div>`;
+      dropRow.innerHTML = `
+        <button class="drop-btn drop-btn-green" id="btnZhuluDrop">逐鹿出货</button>
+        <button class="drop-btn drop-btn-emp" id="btnZhuluClaim">${s.pools.zhulu.claimed300 ? '300抽已领' : '领200/300节点'}</button>`;
+      document.getElementById('btnZhuluDrop').onclick = () => openDropModal('zhulu', 'core');
+      document.getElementById('btnZhuluClaim').onclick = () => {
+        const zdNow = s.pools.zhulu.draws;
+        const can200 = zdNow >= 200 && !s.pools.zhulu.claimed200;
+        const can300 = zdNow >= 300 && !s.pools.zhulu.claimed300;
+        openModal('领取逐鹿累计节点', `
+          <div class="hint-text" style="margin-bottom:10px;">当前逐鹿累计 <strong>${zdNow}</strong> 抽（需满 200 / 300 抽才可领取）。</div>
+          <div class="btn-grid-2">
+            <button class="btn btn-outline" id="mClaim200" ${can200 ? '' : 'disabled'}>${s.pools.zhulu.claimed200 ? '200抽已领' : '领200抽'}</button>
+            <button class="btn btn-primary" id="mClaim300" ${can300 ? '' : 'disabled'}>${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽(+1通用书)'}</button>
+          </div>
+        `, (body) => {
+          body.querySelector('#mClaim200').onclick = () => { if (!can200) return; commitEvent({ type: 'zhulu_claim', milestone: 200 }); closeModal(); };
+          body.querySelector('#mClaim300').onclick = () => { if (!can300) return; commitEvent({ type: 'zhulu_claim', milestone: 300, addUniversalBox: true }); closeModal(); showToast('通用核心自选 +1（可直接点周瑜）'); };
+        });
+      };
+    }
+
+    // Stats card
+    document.getElementById('drawStatsCard').innerHTML = `
+      <div>今日 <strong>${s.todayDraws}</strong> 抽</div>
+      <div>近7天 <strong>${s.last7Sum}</strong> 抽</div>
+      <div>日均 <strong>${s.avg7.toFixed(1)}</strong></div>`;
+
+    // Gold card
+    const isSkipped = s.todayGoldStatus === 'skipped';
+    const isNone = s.todayGoldStatus === 'none';
+    document.getElementById('goldCard').innerHTML = `
+      <div class="gold-row">
+        <div>
+          <span class="gold-num">${s.gold}</span>
+          <span style="font-size:11px;color:var(--muted);margin-left:4px;">金契 · 约可换 ${Math.floor(s.gold / GOLD_PER_SHARD)} 碎片</span>
+        </div>
+        <button id="btnToggleTodayGold" class="status-toggle ${isSkipped || isNone ? 'off' : 'on'}">
+          ${isSkipped ? '今日未购(0)' : (isNone ? '今日未记(0)' : '今日+15')}
+        </button>
+      </div>`;
+    document.getElementById('btnToggleTodayGold').onclick = () => {
+      ledger.goldDays[s.today] = (isSkipped || isNone) ? 'confirmed' : 'skipped';
+      persistLedger();
+      render();
+      showToast((isSkipped || isNone) ? '已记录今日 +15 金契' : '已冲回今日 -15 金契');
+    };
+
+    // Zhou Yu target card
+    const zy = s.zhouyu;
+    if (zy.exists) {
+      const gapG = zyMode === 'pure' ? zy.gapGoldPure : zy.gapGoldPlus10;
+      const days = zyMode === 'pure' ? zy.daysPure : zy.daysPlus10;
+      const needG = zyMode === 'pure' ? zy.needGoldPure : zy.needGoldPlus10;
+      const pct = needG === 0 ? 100 : Math.min(100, (s.gold / needG) * 100);
+      document.getElementById('targetCard').innerHTML = `
+        <div class="target-head">
+          <strong>周瑜兵书 ${zy.curStar}★ → 5★</strong>
+          <button class="mode-switch" id="btnToggleZyMode">${zyMode === 'pure' ? '纯金契口径 ⇄' : '叠加S10送10卷 ⇄'}</button>
+        </div>
+        <div class="progress-track"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
+        <div class="target-sub">
+          手头通用自选 ${s.boxes.universalCore || 0} 张（抵 ${zy.univShards} 卷） · ${gapG === 0 ? '<strong style="color:var(--green)">已够当场满书！</strong>' : `还差 <strong>${gapG}</strong> 金契（约 <strong>${days}</strong> 天）`}
+        </div>`;
+      document.getElementById('btnToggleZyMode').onclick = () => {
+        zyMode = zyMode === 'pure' ? 'plus10' : 'pure';
+        saveUiPref();
+        renderDrawTab();
+      };
+    } else {
+      document.getElementById('targetCard').innerHTML = `<div class="target-sub">当前为空白模板，可在「设置」导入「初始台账_20270101.json」。</div>`;
+    }
+
+    // Last op bar
+    const lastEv = ledger.events[ledger.events.length - 1];
+    document.getElementById('lastOpText').textContent = lastEv ? `上笔：${describeEventShort(lastEv)} (${lastEv.at.slice(11, 16)})` : `基准：${ledger.baseSnapshot.asOf}`;
+    document.getElementById('btnUndo').disabled = ledger.events.length === 0;
+    document.getElementById('btnRedo').disabled = ledger.redoStack.length === 0;
+  }
+
+  function openDropModal(pool, defaultTier, preHero, prePart) {
+    const s = currentState;
+    const candidates = defaultTier === 'emperor'
+      ? s.heroes.filter((h) => h.tier === '皇' && h.name !== '袁绍')
+      : s.heroes.filter((h) => h.tier !== '皇');
+    if (!candidates.length) {
+      showToast('当前无可选武将，请先导入台账');
+      return;
+    }
+
+    const lastEv = ledger.events[ledger.events.length - 1];
+    const recentBatchEv = lastEv && lastEv.type === 'draw' && lastEv.pool === pool ? lastEv : null;
+    const recentBatch = recentBatchEv ? Number(recentBatchEv.count) : 0;
+
+    const sortedCandidates = candidates.slice().sort((a, b) => {
+      const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
+      const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
+      if (ta !== tb) return ta - tb;
+      return b.bodyStar + b.bookStar - (a.bodyStar + a.bookStar);
+    });
+
+    const opts = sortedCandidates.map((h) => `<option value="${escHtml(h.name)}" ${h.name === preHero ? 'selected' : ''}>${escHtml(h.name)}（${h.faction}·${h.team}）</option>`).join('');
+    let tailBtns = '';
+    if (recentBatch > 0) {
+      const maxBtn = Math.min(recentBatch - 1, 4);
+      for (let t = 0; t <= maxBtn; t++) {
+        tailBtns += `<button type="button" class="pick-btn ${t === 0 ? 'active' : ''}" data-tail="${t}">余${t}</button>`;
+      }
+    }
+
+    openModal(`${pool === 'main' ? (defaultTier === 'emperor' ? '大卡池 · 出三皇' : '大卡池 · 出核心') : (pool === 'directed' ? '定向池出货' : pool === 'wish' ? '心愿池出货' : '逐鹿池出货')}`, `
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择武将</div>
+      <select class="modal-input" id="mDropHero">${opts}</select>
+      <div class="pick-grid" style="grid-template-columns:1fr 1fr;">
+        <button type="button" class="pick-btn ${prePart !== 'body' ? 'active purple' : ''}" data-part="book">兵书（+10残卷）</button>
+        <button type="button" class="pick-btn ${prePart === 'body' ? 'active' : ''}" data-part="body">本体（+10将符）</button>
+      </div>
+      ${recentBatch > 0 ? `
+        <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">刚记了 <strong>+${recentBatch}</strong> 抽，标记本批内出货（默认第 ${recentBatch} 抽，余 0）：</div>
+        <div class="pick-grid" style="grid-template-columns:repeat(5,1fr);" id="mTailGrid">${tailBtns}</div>
+        ${recentBatch > 5 ? `<input type="number" class="modal-input" id="mTailInput" min="0" max="${recentBatch - 1}" value="0" placeholder="或直接输入出货后剩余抽数 (0~${recentBatch - 1})" />` : ''}
+        <label class="field-row" style="border:none;">
+          <span>改为「额外新增1抽并出货」</span>
+          <input type="checkbox" id="mAddOne" />
+        </label>
+      ` : `
+        <label class="field-row" style="border:none;">
+          <span>同时记 +1 抽并重置水位</span>
+          <input type="checkbox" id="mAddOne" checked />
+        </label>
+      `}
+      <label class="field-row" style="border:none;">
+        <span>满碎片时自动进阶升星</span>
+        <input type="checkbox" id="mAutoUp" checked />
+      </label>
+      ${pool === 'wish' ? `<label class="field-row" style="border:none;"><span>重置心愿水位为 0</span><input type="checkbox" id="mResetWish" checked /></label>` : ''}
+      ${pool === 'directed' ? `<label class="field-row" style="border:none;"><span>重置定向水位为 0</span><input type="checkbox" id="mResetDir" checked /></label>` : ''}
+      <button class="btn btn-primary btn-full mt-8" id="mDropConfirm">确认出货记录</button>
+    `, (body) => {
+      let part = prePart || 'book';
+      let tail = 0;
+      const tailInput = body.querySelector('#mTailInput');
+      body.querySelectorAll('[data-part]').forEach((btn) => {
+        btn.onclick = () => {
+          part = btn.dataset.part;
+          body.querySelectorAll('[data-part]').forEach((b) => b.classList.remove('active', 'purple'));
+          btn.classList.add('active');
+          if (part === 'book') btn.classList.add('purple');
+        };
+      });
+      body.querySelectorAll('[data-tail]').forEach((btn) => {
+        btn.onclick = () => {
+          tail = Number(btn.dataset.tail);
+          if (tailInput) tailInput.value = String(tail);
+          body.querySelectorAll('[data-tail]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        };
+      });
+      body.querySelector('#mDropConfirm').onclick = () => {
+        const hero = body.querySelector('#mDropHero').value;
+        if (!hero) return;
+        const addOne = body.querySelector('#mAddOne').checked;
+        if (tailInput && !addOne) {
+          const tv = Number(tailInput.value);
+          tail = isNaN(tv) ? 0 : Math.max(0, Math.min(recentBatch - 1, Math.floor(tv)));
+        }
+        const autoUpgrade = body.querySelector('#mAutoUp').checked;
+        const resetWish = pool === 'wish' && body.querySelector('#mResetWish').checked;
+        const resetDirected = pool === 'directed' && body.querySelector('#mResetDir').checked;
+        commitEvent({
+          type: 'drop',
+          pool,
+          dropTier: defaultTier,
+          hero,
+          part,
+          addOne,
+          tail: addOne ? 0 : tail,
+          batchId: !addOne && recentBatchEv ? recentBatchEv.id : null,
+          autoUpgrade,
+          resetWish,
+          resetDirected,
+        });
+        closeModal();
+        showToast(`已记录：${hero}${part === 'body' ? '本体' : '兵书'}`);
+      };
+    });
+  }
+
+  function renderHeroesTab() {
+    const s = currentState;
+    const t = s.totals;
+    document.getElementById('heroSummaryCard').innerHTML = `
+      <div class="summary-grid">
+        <div class="summary-box"><div class="num" style="color:var(--gold)">${t.totalRed}红/${t.totalCards}张</div><div class="lbl">总养成(${s.heroes.length}将)</div></div>
+        <div class="summary-box"><div class="num">${t.empRed}/${t.empCards}</div><div class="lbl">皇将</div></div>
+        <div class="summary-box"><div class="num">${t.coreRed}/${t.coreCards}</div><div class="lbl">核心</div></div>
+      </div>`;
+
+    document.getElementById('dragonsCard').innerHTML = `
+      <div class="card-title"><span>三龙进度（满5星兵书）</span><span class="badge badge-gold">${s.dragonDoneCount}/3 · 缺 ${s.dragonGapCards} 张</span></div>
+      ${s.dragons.map((d) => {
+        const pct = Math.min(100, (d.progress / 5) * 100);
+        return `<div class="dragon-row">
+          <span>${escHtml(d.name)}</span>
+          <div class="progress-track" style="margin:0"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
+          <span style="text-align:right;font-variant-numeric:tabular-nums">${d.progress.toFixed(2)} (缺${d.gapCards})</span>
+        </div>`;
+      }).join('')}`;
+
+    document.getElementById('upgradeQueueCard').innerHTML = `
+      <div class="card-title"><span>当场进阶队列（全兵书）</span><span class="badge badge-muted">金契 ${s.gold}</span></div>
+      ${s.queue.length ? s.queue.map((q) => `
+        <div class="queue-item">
+          <div>
+            <strong>${escHtml(q.hero)}</strong> ${q.curStar}★→${q.targetStar}★
+            ${q.conflictsZhouYu ? '<span class="badge badge-red">占周瑜储备</span>' : ''}
+            ${q.done ? '<span class="badge badge-green">已达标</span>' : (q.canNow ? '<span class="badge badge-green">可进阶</span>' : '')}
+            <div style="font-size:10px;color:var(--muted)">${escHtml(q.label)}${q.boxCnt ? ` · 含专属×${q.boxCnt}` : ''}</div>
+          </div>
+          <div style="text-align:right;font-variant-numeric:tabular-nums">
+            ${q.done ? '✓' : (q.canNow ? `<button class="mini-btn" data-up="${escHtml(q.hero)}" data-need="${q.needGold}" data-shards="${q.afterBox}" data-univ="${q.useUniversalCount}" data-excl="${q.useExclusiveCount}" data-box="${escHtml(q.extraBoxName || '')}">换${q.afterBox}卷</button>` : `<span style="color:var(--muted)">差${q.gapGold}金契(${q.days}天)</span>`)}
+          </div>
+        </div>
+      `).join('') : '<div class="hint-text">暂无数据</div>'}`;
+
+    document.querySelectorAll('#upgradeQueueCard [data-up]').forEach((btn) => {
+      btn.onclick = () => {
+        const hero = btn.dataset.up;
+        const buyShards = Number(btn.dataset.shards);
+        const need = Number(btn.dataset.need);
+        const useUniversalCount = Number(btn.dataset.univ) || 0;
+        const useExclusiveCount = Number(btn.dataset.excl) || 0;
+        const box = btn.dataset.box;
+        if (s.gold < need) { showToast('金契不足'); return; }
+        openModal(`确认进阶：${escHtml(hero)}`, `
+          <div style="font-size:13px;line-height:1.6;margin-bottom:12px;">
+            将消耗 <strong>${need}</strong> 金契兑换 <strong>${buyShards}</strong> 残卷${useUniversalCount > 0 ? ` + 通用核心自选 ×${useUniversalCount}` : ''}${useExclusiveCount > 0 && box ? ` + ${escHtml(box)}专属自选 ×${useExclusiveCount}` : ''}，并自动升星。
+          </div>
+          <button class="btn btn-primary btn-full" id="mDoUp">确认并提交事务</button>
+        `, (body) => {
+          body.querySelector('#mDoUp').onclick = () => {
+            commitEvent({
+              type: 'shard',
+              hero,
+              part: 'book',
+              buyShards,
+              amount: buyShards + useUniversalCount * 10 + useExclusiveCount * 10,
+              goldDelta: -need,
+              useUniversalCount,
+              useExclusiveCount,
+              useExclusiveBook: useExclusiveCount > 0 ? box : null,
+              autoUpgrade: true,
+            });
+            closeModal();
+            showToast(`${hero} 兵书已进阶`);
+          };
+        });
+      };
+    });
+
+    document.querySelectorAll('#factionFilter .chip').forEach((c) => {
+      c.classList.toggle('active', c.dataset.faction === activeFaction);
+      c.onclick = () => { activeFaction = c.dataset.faction; renderHeroesTab(); };
+    });
+
+    let list = s.heroes.slice();
+    if (activeFaction === 'TOP5') list = list.filter((h) => TOP5_TEAMS.has(h.team));
+    else if (activeFaction !== 'ALL') list = list.filter((h) => h.faction === activeFaction);
+
+    list.sort((a, b) => {
+      const fa = FACTION_ORDER.indexOf(a.faction);
+      const fb = FACTION_ORDER.indexOf(b.faction);
+      if (fa !== fb) return fa - fb;
+      if ((a.tier === '皇') !== (b.tier === '皇')) return a.tier === '皇' ? -1 : 1;
+      const ra = heroRedCards(a).red;
+      const rb = heroRedCards(b).red;
+      return rb - ra;
+    });
+
+    document.getElementById('heroList').innerHTML = list.map((h) => {
+      const rc = heroRedCards(h);
+      const bStr = h.owned ? `${h.bodyStar}红${h.bodyShards}符` : '未招募';
+      const kStr = h.hasBook ? `${h.bookStar}星${h.bookShards}卷` : '无书';
+      return `<div class="hero-item" data-hero="${escHtml(h.name)}">
+        <div>
+          <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${h.faction}·${h.tier}</span></div>
+          <div class="hero-sub">${escHtml(h.team)}${h.note ? ` · ${escHtml(h.note)}` : ''}</div>
+        </div>
+        <div class="hero-right">
+          <div class="hero-red">${rc.red}红 / ${rc.cards}张</div>
+          <div class="hero-parts">${bStr} · ${kStr}</div>
+        </div>
+      </div>`;
+    }).join('');
+
+    document.querySelectorAll('#heroList .hero-item').forEach((el) => {
+      el.onclick = () => openHeroCalibrateModal(el.dataset.hero);
+    });
+  }
+
+  function openHeroCalibrateModal(name) {
+    const h = currentState.heroMap[name];
+    if (!h) return;
+    openModal(`校准武将：${h.name}`, `
+      <label class="field-row"><span>已招募本体</span><input type="checkbox" id="cOwned" ${h.owned ? 'checked' : ''} /></label>
+      <label class="field-row"><span>本体红度 (0-5)</span><input type="number" id="cBStar" min="0" max="5" value="${h.bodyStar}" /></label>
+      <label class="field-row"><span>剩余将符</span><input type="number" id="cBSh" min="0" max="999" value="${h.bodyShards}" /></label>
+      <label class="field-row"><span>已解锁兵书</span><input type="checkbox" id="cHasBook" ${h.hasBook ? 'checked' : ''} /></label>
+      <label class="field-row"><span>兵书星级 (0-5)</span><input type="number" id="cKStar" min="0" max="5" value="${h.bookStar}" /></label>
+      <label class="field-row"><span>剩余残卷</span><input type="number" id="cKSh" min="0" max="999" value="${h.bookShards}" /></label>
+      <button class="btn btn-primary btn-full mt-8" id="cSave">保存校准</button>
+    `, (body) => {
+      body.querySelector('#cSave').onclick = () => {
+        commitEvent({
+          type: 'hero_calibrate',
+          hero: name,
+          owned: body.querySelector('#cOwned').checked,
+          bodyStar: Number(body.querySelector('#cBStar').value),
+          bodyShards: Number(body.querySelector('#cBSh').value),
+          hasBook: body.querySelector('#cHasBook').checked,
+          bookStar: Number(body.querySelector('#cKStar').value),
+          bookShards: Number(body.querySelector('#cKSh').value),
+        });
+        closeModal();
+        showToast(`${name} 已校准`);
+      };
+    });
+  }
+
+  function renderHistoryTab() {
+    const s = currentState;
+    const maxV = Math.max(1, ...s.last7Days.map((d) => d.count));
+    document.getElementById('chart7dCard').innerHTML = `
+      <div class="card-title"><span>近 7 天大卡池抽数</span><span style="font-size:11px;color:var(--muted)">合计 ${s.last7Sum} · 日均 ${s.avg7.toFixed(1)}</span></div>
+      <div class="bar-chart">
+        ${s.last7Days.map((d) => `
+          <div class="bar-col">
+            <span class="bar-val">${d.count}</span>
+            <div class="bar-rect" style="height:${Math.max(4, Math.round((d.count / maxV) * 58))}px"></div>
+            <span class="bar-lbl">${d.label.slice(3)}</span>
+          </div>
+        `).join('')}
+      </div>`;
+
+    document.querySelectorAll('#historyFilter .chip').forEach((c) => {
+      c.classList.toggle('active', c.dataset.filter === activeHistFilter);
+      c.onclick = () => { activeHistFilter = c.dataset.filter; renderHistoryTab(); };
+    });
+
+    const items = [];
+    // New events first
+    for (let i = ledger.events.length - 1; i >= 0; i--) {
+      const ev = ledger.events[i];
+      if (activeHistFilter === 'main' && ev.pool !== 'main') continue;
+      if (activeHistFilter === 'drop' && ev.type !== 'drop') continue;
+      if (activeHistFilter === 'other' && !['directed', 'wish', 'zhulu'].includes(ev.pool)) continue;
+      if (activeHistFilter === 'resource' && !['shard', 'gold_adjust', 'hero_calibrate', 'box_adjust', 'zhulu_claim', 'wish_set'].includes(ev.type)) continue;
+      items.push({ ev, live: true });
+    }
+    // Append historical baseline drops when showing all/main/drop
+    if (['ALL', 'main', 'drop'].includes(activeHistFilter)) {
+      const baseDrops = (ledger.baseSnapshot.historyDrops || []).slice().reverse();
+      for (const bd of baseDrops) {
+        items.push({ bd, live: false });
+      }
+    }
+
+    document.getElementById('historyList').innerHTML = items.length ? items.map((it) => {
+      if (it.live) {
+        const ev = it.ev;
+        return `<div class="hist-item">
+          <div>
+            <div class="hist-title">${escHtml(describeEventShort(ev))}</div>
+            <div class="hist-meta">${escHtml(ev.at)}</div>
+          </div>
+          <button class="mini-btn" data-del="${escHtml(ev.id)}">删除</button>
+        </div>`;
+      }
+      const bd = it.bd;
+      return `<div class="hist-item">
+        <div>
+          <div class="hist-title">${bd.type === 'emperor' ? '⭐' : '◆'} ${escHtml(bd.hero)}${bd.part === 'body' ? '本体' : '兵书'} <span class="badge ${bd.type === 'emperor' ? 'badge-gold' : 'badge-muted'}">${bd.interval}抽</span></div>
+          <div class="hist-meta">${escHtml(bd.at)} · ${escHtml(bd.note || '历史归档')}</div>
+        </div>
+        <span style="font-size:10px;color:var(--muted)">基线</span>
+      </div>`;
+    }).join('') : '<div class="hint-text" style="text-align:center;padding:20px;">暂无符合筛选的记录</div>';
+
+    document.querySelectorAll('#historyList [data-del]').forEach((btn) => {
+      btn.onclick = () => {
+        const id = btn.dataset.del;
+        const removed = deleteEventCascade(ledger, id);
+        persistLedger();
+        render();
+        showToast(removed > 1 ? `已级联删除 ${removed} 笔关联记录` : '已删除并重算');
+      };
+    });
+  }
+
+  function renderSettingsTab() {
+    document.getElementById('exportHint').textContent = ledger.settings.lastExportAt ? `上次导出/回流：${ledger.settings.lastExportAt}` : '尚未导出过备份';
+    document.getElementById('chkAutoGold').checked = !!ledger.settings.autoGoldEnabled;
+    document.getElementById('inputStopGoldDate').value = ledger.settings.stopGoldFromDate || '';
+    document.getElementById('inputSeasonName').value = ledger.baseSnapshot.seasonName || '';
+    document.getElementById('inputSeasonStart').value = ledger.baseSnapshot.seasonStartDate || '';
+    document.getElementById('inputWishInit').value = currentState.pools.wish.pity == null ? '' : currentState.pools.wish.pity;
+    document.getElementById('versionText').textContent = `schema v${SCHEMA_VERSION} · rule v${RULE_VERSION} · app v${APP_VERSION}`;
+    document.getElementById('btnResetInitial').style.display = window.__EMBEDDED_INITIAL_LEDGER__ ? 'inline-block' : 'none';
+  }
+
+  /* ================= Event Bindings ================= */
+  function bindEvents() {
+    document.querySelectorAll('.nav-item').forEach((btn) => {
+      btn.onclick = () => { activeTab = btn.dataset.tab; saveUiPref(); render(); };
+    });
+
+    document.querySelectorAll('.pool-tab').forEach((btn) => {
+      btn.onclick = () => { activePool = btn.dataset.pool; saveUiPref(); render(); };
+    });
+
+    document.querySelectorAll('#quickDrawsRow [data-add]').forEach((btn) => {
+      btn.onclick = () => {
+        const cnt = Number(btn.dataset.add);
+        commitEvent({ type: 'draw', pool: activePool, count: cnt });
+      };
+    });
+
+    document.getElementById('btnCustomAdd').onclick = () => {
+      openModal('自定义抽数', `
+        <div class="pick-grid" style="grid-template-columns:repeat(4,1fr);">
+          <button class="pick-btn" data-q="3">+3</button>
+          <button class="pick-btn" data-q="4">+4</button>
+          <button class="pick-btn" data-q="10">+10</button>
+          <button class="pick-btn" data-q="20">+20</button>
+        </div>
+        <input type="number" class="modal-input" id="mCustomCnt" min="1" max="500" placeholder="输入抽数（例如 28）" />
+        <button class="btn btn-primary btn-full" id="mCustomOk">记入当前卡池</button>
+      `, (body) => {
+        body.querySelectorAll('[data-q]').forEach((b) => {
+          b.onclick = () => { commitEvent({ type: 'draw', pool: activePool, count: Number(b.dataset.q) }); closeModal(); };
+        });
+        body.querySelector('#mCustomOk').onclick = () => {
+          const v = Number(body.querySelector('#mCustomCnt').value);
+          if (!Number.isFinite(v) || v < 1 || v > 500) { showToast('请输入 1~500 之间的抽数'); return; }
+          commitEvent({ type: 'draw', pool: activePool, count: Math.round(v) });
+          closeModal();
+        };
+      });
+    };
+
+    document.getElementById('btnUndo').onclick = undo;
+    document.getElementById('btnRedo').onclick = redo;
+    document.getElementById('modalClose').onclick = closeModal;
+    document.getElementById('modalBackdrop').onclick = (e) => {
+      if (e.target.id === 'modalBackdrop') closeModal();
+    };
+
+    // Settings
+    document.getElementById('btnCopyBroadcast').onclick = () => {
+      const md = generateBroadcastMd(currentState, ledger.events[ledger.events.length - 1] || null);
+      copyText(md, '已复制标准播报 Markdown');
+    };
+    document.getElementById('btnCopyDelta').onclick = () => {
+      const md = generateDeltaMd(ledger, currentState);
+      copyText(md, '已复制增量流水 Markdown');
+      if (ledger.events.length) {
+        ledger.settings.lastExportEventId = ledger.events[ledger.events.length - 1].id;
+        ledger.settings.lastExportAt = fmtDateTime(nowBeijing());
+        persistLedger();
+        renderSettingsTab();
+      }
+    };
+    document.getElementById('btnExportJson').onclick = () => {
+      ledger.settings.lastExportAt = fmtDateTime(nowBeijing());
+      persistLedger();
+      const blob = new Blob([JSON.stringify(ledger, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `策定九州台账_${fmtDate(nowBeijing())}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('已导出 JSON 备份');
+      renderSettingsTab();
+    };
+    document.getElementById('inputImportJson').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const err = validateLedger(parsed);
+          if (err) {
+            showToast(`导入拒绝：${err}`);
+            e.target.value = '';
+            return;
+          }
+          const incoming = normalizeLedger(parsed);
+          const nextState = computeState(incoming, fmtDate(nowBeijing()));
+          openModal('确认导入 JSON（覆盖前预览）', `
+            <div style="font-size:13px;line-height:1.7;">
+              <div>三皇水位：${escHtml(currentState.pools.main.emperorPity)} → <strong>${escHtml(nextState.pools.main.emperorPity)}</strong></div>
+              <div>共享核心：${escHtml(currentState.pools.main.corePity)} → <strong>${escHtml(nextState.pools.main.corePity)}</strong></div>
+              <div>金契余额：${escHtml(currentState.gold)} → <strong>${escHtml(nextState.gold)}</strong></div>
+              <div>武将总数：${escHtml(currentState.heroes.length)} → <strong>${escHtml(nextState.heroes.length)}</strong>（${escHtml(nextState.totals.totalRed)}红/${escHtml(nextState.totals.totalCards)}张）</div>
+              <div>事件流水：${escHtml(ledger.events.length)} → <strong>${escHtml(incoming.events.length)}</strong> 笔</div>
+            </div>
+            <button class="btn btn-primary btn-full mt-8" id="mConfirmImport">确认导入并覆盖</button>
+          `, (body) => {
+            body.querySelector('#mConfirmImport').onclick = () => {
+              const backup = clone(ledger);
+              try {
+                try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(backup)); } catch {}
+                ledger = incoming;
+                computeState(ledger, fmtDate(nowBeijing()));
+                render();
+                persistLedger();
+                closeModal();
+                showToast('导入成功');
+              } catch (ex) {
+                ledger = backup;
+                render();
+                showToast('导入失败，已自动回滚旧台账');
+              }
+            };
+          });
+        } catch {
+          showToast('JSON 解析失败');
+        }
+        e.target.value = '';
+      };
+      reader.readAsText(file);
+    };
+
+    document.getElementById('chkAutoGold').onchange = (e) => {
+      ledger.settings.autoGoldEnabled = e.target.checked;
+      persistLedger();
+      render();
+    };
+    document.getElementById('inputStopGoldDate').onchange = (e) => {
+      ledger.settings.stopGoldFromDate = e.target.value;
+      persistLedger();
+      render();
+    };
+    document.getElementById('btnManageGoldDays').onclick = () => {
+      const days = Object.keys(ledger.goldDays || {}).sort().reverse().slice(0, 14);
+      openModal('核对近期金契（点击切换）', days.length ? days.map((d) => {
+        const st = ledger.goldDays[d];
+        return `<div class="field-row"><span>${d}</span><button class="status-toggle ${st === 'skipped' ? 'off' : 'on'}" data-gday="${d}">${st === 'skipped' ? '未购(0)' : '已计(+15)'}</button></div>`;
+      }).join('') : '<div class="hint-text">暂无跨日记录</div>', (body) => {
+        body.querySelectorAll('[data-gday]').forEach((b) => {
+          b.onclick = () => {
+            const d = b.dataset.gday;
+            ledger.goldDays[d] = ledger.goldDays[d] === 'skipped' ? 'confirmed' : 'skipped';
+            persistLedger();
+            render();
+            closeModal();
+            showToast(`${d} 金契状态已更新`);
+          };
+        });
+      });
+    };
+    document.getElementById('btnAdjustGold').onclick = () => {
+      openModal('手动修正金契', `
+        <input type="number" class="modal-input" id="mGoldDelta" placeholder="增减值，如 -480 或 +15" />
+        <button class="btn btn-primary btn-full" id="mGoldOk">确认修正</button>
+      `, (body) => {
+        body.querySelector('#mGoldOk').onclick = () => {
+          const d = Number(body.querySelector('#mGoldDelta').value);
+          if (!d) return;
+          commitEvent({ type: 'gold_adjust', delta: d });
+          closeModal();
+        };
+      });
+    };
+    document.getElementById('btnSaveSettings').onclick = () => {
+      ledger.baseSnapshot.seasonName = document.getElementById('inputSeasonName').value.trim() || '未命名赛季';
+      ledger.baseSnapshot.seasonStartDate = document.getElementById('inputSeasonStart').value || fmtDate(nowBeijing());
+      const wRaw = document.getElementById('inputWishInit').value.trim();
+      const targetWish = wRaw === '' ? null : Number(wRaw);
+      if (targetWish !== currentState.pools.wish.pity) {
+        commitEvent({ type: 'wish_set', pity: targetWish });
+      } else {
+        persistLedger();
+        render();
+      }
+      showToast('赛季设置已保存');
+    };
+    document.getElementById('btnResetDemo').onclick = () => {
+      if (!confirm('确定恢复为空白模板？请先导出 JSON 备份。')) return;
+      ledger = createEmptyLedger();
+      persistLedger();
+      render();
+      showToast('已恢复空白模板');
+    };
+    document.getElementById('btnResetInitial').onclick = () => {
+      if (!window.__EMBEDDED_INITIAL_LEDGER__) return;
+      if (!confirm('确定恢复内置 2027-01-01 初始台账？未导出流水将被清空。')) return;
+      ledger = clone(window.__EMBEDDED_INITIAL_LEDGER__);
+      persistLedger();
+      render();
+      showToast('已恢复内置初始台账');
+    };
+
+    let lastSeenDate = fmtDate(nowBeijing());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) render();
+    });
+    setInterval(() => {
+      const curD = fmtDate(nowBeijing());
+      if (curD !== lastSeenDate) { lastSeenDate = curD; render(); }
+    }, 60000);
+  }
+
+  // Register Service Worker only on HTTP/HTTPS (skip file://)
+  if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+
+  bindEvents();
+  render();
+})(typeof globalThis !== 'undefined' ? globalThis : window);

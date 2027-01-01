@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e1118" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>策定九州 · 抽卡台账</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="top-title">
+        <span id="seasonBadge" class="season-pill">群英荟萃 · 第42天</span>
+        <span id="saveIndicator" class="save-dot">离线已保存</span>
+      </div>
+      <div class="top-sub" id="clockText">北京时间 --</div>
+    </header>
+
+    <!-- Main Scrollable Views -->
+    <main class="view-area">
+      <!-- TAB 1: 抽卡 -->
+      <section id="tab-draw" class="tab-view active">
+        <div class="pool-tabs" id="poolTabs">
+          <button class="pool-tab active" data-pool="main">大卡池</button>
+          <button class="pool-tab" data-pool="directed">定向池</button>
+          <button class="pool-tab" data-pool="wish">心愿100</button>
+          <button class="pool-tab" data-pool="zhulu">S10逐鹿</button>
+        </div>
+
+        <div id="poolContent" class="pool-content"></div>
+
+        <div class="card compact-card stats-row" id="drawStatsCard"></div>
+        <div class="card compact-card gold-card" id="goldCard"></div>
+        <div class="card compact-card target-card" id="targetCard"></div>
+      </section>
+
+      <!-- TAB 2: 养成 -->
+      <section id="tab-heroes" class="tab-view">
+        <div class="card compact-card" id="heroSummaryCard"></div>
+        <div class="card compact-card" id="dragonsCard"></div>
+        <div class="card compact-card" id="upgradeQueueCard"></div>
+        <div class="faction-filter" id="factionFilter">
+          <button class="chip active" data-faction="ALL">全部</button>
+          <button class="chip" data-faction="魏">魏</button>
+          <button class="chip" data-faction="蜀">蜀</button>
+          <button class="chip" data-faction="吴">吴</button>
+          <button class="chip" data-faction="群">群</button>
+          <button class="chip" data-faction="TOP5">前五队</button>
+        </div>
+        <div id="heroList" class="hero-list"></div>
+      </section>
+
+      <!-- TAB 3: 流水 -->
+      <section id="tab-history" class="tab-view">
+        <div class="card compact-card" id="chart7dCard"></div>
+        <div class="faction-filter" id="historyFilter">
+          <button class="chip active" data-filter="ALL">全部</button>
+          <button class="chip" data-filter="main">大卡池</button>
+          <button class="chip" data-filter="drop">出货</button>
+          <button class="chip" data-filter="other">定向/心愿/逐鹿</button>
+          <button class="chip" data-filter="resource">兑换/校准</button>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </section>
+
+      <!-- TAB 4: 设置与同步 -->
+      <section id="tab-settings" class="tab-view">
+        <div class="card">
+          <div class="card-title">PC 台账回流</div>
+          <div class="btn-grid-2">
+            <button class="btn btn-primary" id="btnCopyBroadcast">复制标准播报</button>
+            <button class="btn btn-outline" id="btnCopyDelta">复制增量流水</button>
+          </div>
+          <div class="hint-text" id="exportHint">上次导出：--</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">数据备份与恢复</div>
+          <div class="btn-grid-2">
+            <button class="btn btn-outline" id="btnExportJson">导出 JSON</button>
+            <label class="btn btn-outline file-label">
+              导入 JSON
+              <input type="file" id="inputImportJson" accept=".json,application/json" hidden />
+            </label>
+          </div>
+          <div class="hint-text">公开部署包不含个人台账数据，首次使用请在本地导入导出的 JSON 备份文件。建议每 7 天或每 50 笔导出备份一次。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">每日金契（18元 / +15枚）</div>
+          <label class="field-row">
+            <span>自动跨自然日预记 +15</span>
+            <input type="checkbox" id="chkAutoGold" checked />
+          </label>
+          <label class="field-row">
+            <span>停购起始日（留空则持续购买）</span>
+            <input type="date" id="inputStopGoldDate" />
+          </label>
+          <div class="btn-grid-2 mt-8">
+            <button class="btn btn-outline" id="btnManageGoldDays">核对近期金契</button>
+            <button class="btn btn-outline" id="btnAdjustGold">手动修正金契</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">赛季与卡池设置</div>
+          <label class="field-row">
+            <span>当前赛季名</span>
+            <input type="text" id="inputSeasonName" placeholder="群英荟萃" />
+          </label>
+          <label class="field-row">
+            <span>开赛日期（北京时间）</span>
+            <input type="date" id="inputSeasonStart" />
+          </label>
+          <label class="field-row">
+            <span>心愿池起始水位（留空=待同步）</span>
+            <input type="number" id="inputWishInit" min="0" max="100" placeholder="待同步" />
+          </label>
+          <button class="btn btn-outline btn-full mt-8" id="btnSaveSettings">保存赛季设置</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">系统与维护</div>
+          <div class="btn-grid-2">
+            <button class="btn btn-danger-outline" id="btnResetDemo">恢复空白模板</button>
+            <button class="btn btn-danger-outline" id="btnResetInitial" style="display:none;">恢复内置台账</button>
+          </div>
+          <div class="hint-text" id="versionText">schema v1 · rule v1 · app v1.0.0</div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Fixed Bottom Quick Action Dock (only shown on Draw tab) -->
+    <div id="drawDock" class="draw-dock">
+      <div class="last-op-bar">
+        <span id="lastOpText" class="last-op-text">暂无新操作</span>
+        <div class="undo-redo-group">
+          <button id="btnUndo" class="mini-btn" disabled>↶ 撤销</button>
+          <button id="btnRedo" class="mini-btn" disabled>↷ 重做</button>
+        </div>
+      </div>
+      <div class="quick-draws-row" id="quickDrawsRow">
+        <button class="draw-btn" data-add="1">+1</button>
+        <button class="draw-btn draw-btn-main" data-add="2">+2</button>
+        <button class="draw-btn" data-add="5">+5</button>
+        <button class="draw-btn draw-btn-custom" id="btnCustomAdd">自定义</button>
+      </div>
+      <div class="drop-btns-row" id="dropBtnsRow"></div>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="draw">抽卡</button>
+      <button class="nav-item" data-tab="heroes">养成</button>
+      <button class="nav-item" data-tab="history">流水</button>
+      <button class="nav-item" data-tab="settings">设置</button>
+    </nav>
+  </div>
+
+  <!-- Reusable Bottom Sheet / Modal -->
+  <div id="modalBackdrop" class="modal-backdrop hidden">
+    <div class="modal-sheet" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <h3 id="modalTitle">操作</h3>
+        <button id="modalClose" class="icon-close" aria-label="关闭">×</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!--__EMBEDDED_INITIAL_LEDGER__-->
+  <script src="./app.js"></script>
+</body>
+</html>
