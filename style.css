@@ -240,9 +240,60 @@ html, body {
 /* Stats / Gold / Target */
 .stats-row {
   display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.stats-top {
+  display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12px;
+  width: 100%;
+}
+
+.auto-draw-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(44, 53, 72, 0.5);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.auto-draw-pills {
+  display: flex;
+  gap: 6px;
+}
+
+.slot-pill {
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.slot-pill.on {
+  background: var(--green-dim);
+  border-color: rgba(79, 209, 139, 0.45);
+  color: var(--green);
+}
+
+.slot-pill.off {
+  background: var(--red-dim);
+  border-color: rgba(242, 109, 109, 0.45);
+  color: var(--red);
+}
+
+.slot-pill:disabled {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .stats-row strong {
@@ -670,7 +721,9 @@ html, body {
 
 .slider-row input[type="range"] {
   width: 100%;
+  height: 26px;
   accent-color: var(--gold);
+  touch-action: pan-x;
 }
 
 .skill-card {
@@ -688,9 +741,35 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-size: 13px;
   font-weight: 700;
   margin-bottom: 4px;
+}
+
+.skill-head-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.codex-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 7px;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+
+.codex-icon-book {
+  border-color: rgba(180, 140, 255, 0.55);
+}
+
+.codex-icon-wp {
+  border-color: rgba(240, 194, 92, 0.6);
 }
 
 .skill-desc {

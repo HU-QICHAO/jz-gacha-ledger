@@ -4,7 +4,8 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.2.1';
+  const APP_VERSION = '1.3.0';
+  const AUTO_FREE_DRAW_COUNT = 2;
   const STORAGE_KEY = 'jz_gacha_ledger_v1';
   const UI_PREF_KEY = 'jz_gacha_ui_pref_v1';
   const SYNC_CFG_KEY = 'jz_gacha_sync_cfg_v1';
@@ -157,8 +158,10 @@
       events: [],
       redoStack: [],
       goldDays: {},
+      autoDrawSlots: {},
       settings: {
         autoGoldEnabled: true,
+        autoFreeDrawsEnabled: true,
         stopGoldFromDate: '',
         lastExportEventId: null,
         lastExportAt: '',
@@ -180,6 +183,33 @@
       if (!(cur in ledger.goldDays)) {
         ledger.goldDays[cur] = 'auto';
         added.push(cur);
+      }
+      cur = addDaysStr(cur, 1);
+      guard++;
+    }
+    return added;
+  }
+
+  function syncAutoDrawSlots(ledger, nowDateTimeStr) {
+    if (!ledger.settings || !ledger.settings.autoFreeDrawsEnabled) return [];
+    if (!ledger.autoDrawSlots || typeof ledger.autoDrawSlots !== 'object') ledger.autoDrawSlots = {};
+    const asOf = (ledger.baseSnapshot && ledger.baseSnapshot.asOf) || '';
+    const startDate = (ledger.baseSnapshot && ledger.baseSnapshot.asOfDate) || asOf.slice(0, 10);
+    const endDate = (nowDateTimeStr || '').slice(0, 10);
+    if (!startDate || !endDate || startDate > endDate) return [];
+    const added = [];
+    let cur = startDate;
+    let guard = 0;
+    while (cur <= endDate && guard < 400) {
+      for (const slot of [{ suffix: '00', time: '00:00' }, { suffix: '12', time: '12:00' }]) {
+        const slotAt = `${cur} ${slot.time}`;
+        if (slotAt > asOf && slotAt <= nowDateTimeStr) {
+          const key = `${cur}_${slot.suffix}`;
+          if (!(key in ledger.autoDrawSlots)) {
+            ledger.autoDrawSlots[key] = 'auto';
+            added.push(key);
+          }
+        }
       }
       cur = addDaysStr(cur, 1);
       guard++;
@@ -223,11 +253,14 @@
     return unlocked;
   }
 
-  function computeState(ledger, nowDateStr) {
+  function computeState(ledger, nowDateOrDateTime) {
     const snap = clone(ledger.baseSnapshot);
-    const today = nowDateStr || fmtDate(nowBeijing());
+    const rawNow = nowDateOrDateTime || fmtDateTime(nowBeijing());
+    const today = rawNow.slice(0, 10);
+    const nowDt = rawNow.length >= 16 ? rawNow.slice(0, 16) : `${today} 23:59`;
     const events = Array.isArray(ledger.events) ? ledger.events : [];
     const goldDays = ledger.goldDays || {};
+    const autoDrawSlots = ledger.autoDrawSlots || {};
 
     const heroMap = {};
     for (const h of snap.heroes) heroMap[h.name] = h;
@@ -252,8 +285,34 @@
       }
     }
 
-    // Replay events in order
-    for (const ev of events) {
+    // Build chronological timeline merging real events + active 00:00 / 12:00 auto-draw slots
+    const timeline = events.map((ev, idx) => ({ ...ev, _origIdx: idx }));
+    const baseAsOf = snap.asOf || '';
+    for (const key of Object.keys(autoDrawSlots)) {
+      const st = autoDrawSlots[key];
+      if (st !== 'auto' && st !== 'confirmed') continue;
+      const d = key.slice(0, 10);
+      const hh = key.slice(11, 13);
+      if (hh !== '00' && hh !== '12') continue;
+      const at = `${d} ${hh}:00`;
+      if (at > baseAsOf) {
+        timeline.push({
+          type: 'draw',
+          pool: 'main',
+          count: AUTO_FREE_DRAW_COUNT,
+          at,
+          _origIdx: -1,
+        });
+      }
+    }
+    timeline.sort((a, b) => {
+      const cmp = (a.at || '').localeCompare(b.at || '');
+      if (cmp !== 0) return cmp;
+      return a._origIdx - b._origIdx;
+    });
+
+    // Replay events in chronological order
+    for (const ev of timeline) {
       const evDate = (ev.at || '').slice(0, 10) || today;
 
       if (ev.type === 'draw') {
@@ -459,6 +518,19 @@
       };
     }).filter(Boolean);
 
+    const todayAutoSlots = ['00', '12'].map((hh) => {
+      const key = `${today}_${hh}`;
+      const at = `${today} ${hh}:00`;
+      return {
+        key,
+        label: hh === '00' ? '0点' : '12点',
+        at,
+        status: autoDrawSlots[key] || 'none',
+        afterBase: at > baseAsOf,
+        passed: at <= nowDt,
+      };
+    });
+
     return {
       today,
       seasonName: snap.seasonName,
@@ -467,6 +539,7 @@
       pools,
       gold,
       todayGoldStatus: goldDays[today] || 'none',
+      todayAutoSlots,
       dailyDraws,
       last7Days,
       last7Sum,
@@ -594,8 +667,10 @@
     obj.appVersion = APP_VERSION;
     if (!Array.isArray(obj.redoStack)) obj.redoStack = [];
     if (!obj.goldDays || typeof obj.goldDays !== 'object') obj.goldDays = {};
+    if (!obj.autoDrawSlots || typeof obj.autoDrawSlots !== 'object') obj.autoDrawSlots = {};
     if (!obj.settings || typeof obj.settings !== 'object') obj.settings = {};
     if (typeof obj.settings.autoGoldEnabled !== 'boolean') obj.settings.autoGoldEnabled = true;
+    if (typeof obj.settings.autoFreeDrawsEnabled !== 'boolean') obj.settings.autoFreeDrawsEnabled = true;
     if (typeof obj.settings.stopGoldFromDate !== 'string') obj.settings.stopGoldFromDate = '';
     if (typeof obj.settings.lastExportAt !== 'string') obj.settings.lastExportAt = '';
     if (obj.settings.lastExportEventId === undefined) obj.settings.lastExportEventId = null;
@@ -641,11 +716,13 @@
     CUM_CARDS,
     GOLD_PER_SHARD,
     GOLD_PER_DAY,
+    AUTO_FREE_DRAW_COUNT,
     heroProgressNum,
     heroRedCards,
     shardsNeededTo,
     createEmptyLedger,
     syncGoldDays,
+    syncAutoDrawSlots,
     computeState,
     validateLedger,
     normalizeLedger,
@@ -688,6 +765,20 @@
     const ch = escHtml((name || '?').slice(0, 1));
     if (!src) return `<span class="hero-avatar-fallback">${ch}</span>`;
     return `<img class="${cls || 'hero-avatar'}" src="${src}" alt="${ch}" loading="lazy" onerror="this.style.display='none'" />`;
+  }
+
+  function getCodexIconSrc(key) {
+    if (!key) return '';
+    if (typeof window !== 'undefined' && window.__EMBEDDED_CODEX_ICONS__ && window.__EMBEDDED_CODEX_ICONS__[key]) {
+      return window.__EMBEDDED_CODEX_ICONS__[key];
+    }
+    return `./icons_codex/${key}.webp`;
+  }
+
+  function codexIconHtml(key, extraCls) {
+    const src = getCodexIconSrc(key);
+    if (!src) return '';
+    return `<img class="codex-icon ${extraCls || ''}" src="${src}" alt="" loading="lazy" onerror="this.style.display='none'" />`;
   }
 
   function loadHeroCodex() {
@@ -1078,15 +1169,20 @@
   function render() {
     const now = nowBeijing();
     const today = fmtDate(now);
+    const nowDt = fmtDateTime(now);
     const newlyAddedGold = syncGoldDays(ledger, today);
-    if (newlyAddedGold.length > 0) {
+    const newlyAddedAuto = syncAutoDrawSlots(ledger, nowDt);
+    if (newlyAddedGold.length > 0 || newlyAddedAuto.length > 0) {
       persistLedger();
-      showToast(`已自动预记 ${newlyAddedGold.length} 天金契（+${newlyAddedGold.length * GOLD_PER_DAY}）`);
+      const msgs = [];
+      if (newlyAddedGold.length > 0) msgs.push(`预记 ${newlyAddedGold.length} 天金契(+${newlyAddedGold.length * GOLD_PER_DAY})`);
+      if (newlyAddedAuto.length > 0) msgs.push(`记入 ${newlyAddedAuto.length} 个免费节点(+${newlyAddedAuto.length * AUTO_FREE_DRAW_COUNT}抽)`);
+      showToast(`已自动${msgs.join('，')}`);
     }
 
-    currentState = computeState(ledger, today);
+    currentState = computeState(ledger, nowDt);
     document.getElementById('seasonBadge').textContent = `${currentState.seasonName} · 第${currentState.seasonDay}天`;
-    document.getElementById('clockText').textContent = `北京时间 ${fmtDateTime(now).slice(5)}`;
+    document.getElementById('clockText').textContent = `北京时间 ${nowDt.slice(5)}`;
 
     // Tabs visibility
     document.querySelectorAll('.tab-view').forEach((el) => el.classList.toggle('active', el.id === `tab-${activeTab}`));
@@ -1217,11 +1313,41 @@
       };
     }
 
-    // Stats card
+    // Stats card + today's 00:00 / 12:00 auto-draw slot toggles
+    const slotPillsHtml = (s.todayAutoSlots || []).map((sl) => {
+      if (!sl.afterBase) {
+        return `<button type="button" class="slot-pill" disabled>${sl.label}(基线)</button>`;
+      }
+      if (!sl.passed) {
+        return `<button type="button" class="slot-pill" disabled>${sl.label}待到</button>`;
+      }
+      const isOn = sl.status === 'auto' || sl.status === 'confirmed';
+      return `<button type="button" class="slot-pill ${isOn ? 'on' : 'off'}" data-autoslot="${sl.key}" data-slotlabel="${sl.label}">${isOn ? `${sl.label}+2` : `${sl.label}已退(0)`}</button>`;
+    }).join('');
     document.getElementById('drawStatsCard').innerHTML = `
-      <div>今日 <strong>${s.todayDraws}</strong> 抽</div>
-      <div>近7天 <strong>${s.last7Sum}</strong> 抽</div>
-      <div>日均 <strong>${s.avg7.toFixed(1)}</strong></div>`;
+      <div class="stats-top">
+        <div>今日 <strong>${s.todayDraws}</strong> 抽</div>
+        <div>近7天 <strong>${s.last7Sum}</strong> 抽</div>
+        <div>日均 <strong>${s.avg7.toFixed(1)}</strong></div>
+      </div>
+      <div class="auto-draw-strip">
+        <span>每日免费2抽</span>
+        <div class="auto-draw-pills">${slotPillsHtml}</div>
+      </div>`;
+    document.querySelectorAll('#drawStatsCard [data-autoslot]').forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.autoslot;
+        const lbl = btn.dataset.slotlabel;
+        if (!ledger.autoDrawSlots) ledger.autoDrawSlots = {};
+        const cur = ledger.autoDrawSlots[key];
+        const isOn = cur === 'auto' || cur === 'confirmed';
+        ledger.autoDrawSlots[key] = isOn ? 'skipped' : 'confirmed';
+        bumpLocalRev();
+        persistLedger();
+        render();
+        showToast(isOn ? `已回退 ${lbl} -2 抽` : `已恢复 ${lbl} +2 抽`);
+      };
+    });
 
     // Gold card
     const isSkipped = s.todayGoldStatus === 'skipped';
@@ -1627,16 +1753,17 @@
 
       const wpLvlRows = wp ? [0, 1, 2, 3, 4, 5].map((st) => {
         const vals = wpTokens.slice(0, 3).map((tk) => tk.values && tk.values.length >= st + 1 ? fmtTokenVal(tk.values[st], tk.isPct) : null).filter(Boolean);
-        return `<div class="wp-lvl-cell ${st === pvWp ? 'active' : ''}"><strong>${st}星</strong> (图${wpCost[st]})<br/>${vals.length ? escHtml(vals.join(' / ')) : '-'}</div>`;
+        return `<div class="wp-lvl-cell ${st === pvWp ? 'active' : ''}" data-wp-star="${st}"><strong>${st}星</strong> (图${wpCost[st]})<br/>${vals.length ? escHtml(vals.join(' / ')) : '-'}</div>`;
       }).join('') : '';
 
       const skillsHtml = (cx.skills || []).map((sk) => {
         const lbl = sk.tag || (sk.isBook ? (sk.slot > 4 ? '兵书技能' : '兵书') : `技能${sk.slot}`);
         const badgeTxt = sk.slot === 4 ? '满5星' : (sk.levelMax === 1 ? '固定' : `满${sk.levelMax}级`);
+        const iconKey = sk.isBook ? `bk_${h.id}` : `sk_${h.id}_${sk.slot}`;
         return `
         <div class="skill-card ${sk.isBook ? 'book' : ''}">
           <div class="skill-head">
-            <span>${sk.isBook ? '📖 ' : ''}${escHtml(lbl)} · ${escHtml(sk.name)}</span>
+            <div class="skill-head-left">${codexIconHtml(iconKey, sk.isBook ? 'codex-icon-book' : '')}<span>${escHtml(lbl)} · ${escHtml(sk.name)}</span></div>
             <span class="badge ${sk.isBook ? 'badge-gold' : 'badge-muted'}">${badgeTxt}</span>
           </div>
           <div class="skill-desc">${escHtml(sk.desc)}</div>
@@ -1646,8 +1773,8 @@
       const wpHtml = wp ? `
         <div class="skill-card weapon">
           <div class="skill-head">
-            <span>⚔ 专武 · ${escHtml(wp.name)}</span>
-            <span class="badge badge-gold">${pvWp}星 预览</span>
+            <div class="skill-head-left">${codexIconHtml(`wp_${h.id}`, 'codex-icon-wp')}<span>专武 · ${escHtml(wp.name)}</span></div>
+            <span class="badge badge-gold" id="pvWpBadge">${pvWp}星 预览</span>
           </div>
           <div class="skill-desc">${escHtml(wp.desc)}</div>
           <div class="wp-lvl-grid">${wpLvlRows}</div>
@@ -1676,15 +1803,15 @@
         </div>
 
         <div class="card compact-card" style="background:var(--surface-2);margin-bottom:10px;">
-          <div class="card-title" style="margin-bottom:4px;"><span>成长预览（50级白板 + 升红加点）</span><span class="badge badge-gold">+${pa.addPts}点</span></div>
-          <div class="slider-row"><span>本体红度</span><input type="range" id="pvBody" min="0" max="5" value="${pvBody}" /><strong>${pvBody}红</strong></div>
-          <div class="slider-row"><span>兵书星级</span><input type="range" id="pvBook" min="0" max="5" value="${pvBook}" /><strong>${pvBook}星</strong></div>
-          <div class="slider-row"><span>专武星级</span><input type="range" id="pvWp" min="0" max="5" value="${pvWp}" /><strong>${pvWp}星</strong></div>
+          <div class="card-title" style="margin-bottom:4px;"><span>成长预览（50级白板 + 升红加点）</span><span class="badge badge-gold" id="pvAddPts">+${pa.addPts}点</span></div>
+          <div class="slider-row"><span>本体红度</span><input type="range" id="pvBody" min="0" max="5" step="1" value="${pvBody}" /><strong id="pvBodyVal">${pvBody}红</strong></div>
+          <div class="slider-row"><span>兵书星级</span><input type="range" id="pvBook" min="0" max="5" step="1" value="${pvBook}" /><strong id="pvBookVal">${pvBook}星</strong></div>
+          <div class="slider-row"><span>专武星级</span><input type="range" id="pvWp" min="0" max="5" step="1" value="${pvWp}" /><strong id="pvWpVal">${pvWp}星</strong></div>
           <div class="stat-grid-4">
-            <div class="stat-box"><div class="val" style="${pa.mainKey==='force'?'color:var(--gold)':'color:var(--text)'}">${pa.force.toFixed(1)}</div><div class="lbl">武力</div></div>
-            <div class="stat-box"><div class="val" style="${pa.mainKey==='brain'?'color:var(--gold)':'color:var(--text)'}">${pa.brain.toFixed(1)}</div><div class="lbl">智力</div></div>
-            <div class="stat-box"><div class="val" style="${pa.mainKey==='com'?'color:var(--gold)':'color:var(--text)'}">${pa.com.toFixed(1)}</div><div class="lbl">统率</div></div>
-            <div class="stat-box"><div class="val" style="color:var(--text)">${pa.buildAtk.toFixed(1)}</div><div class="lbl">拆迁</div></div>
+            <div class="stat-box"><div class="val" id="pvForce" style="${pa.mainKey==='force'?'color:var(--gold)':'color:var(--text)'}">${pa.force.toFixed(1)}</div><div class="lbl">武力</div></div>
+            <div class="stat-box"><div class="val" id="pvBrain" style="${pa.mainKey==='brain'?'color:var(--gold)':'color:var(--text)'}">${pa.brain.toFixed(1)}</div><div class="lbl">智力</div></div>
+            <div class="stat-box"><div class="val" id="pvCom" style="${pa.mainKey==='com'?'color:var(--gold)':'color:var(--text)'}">${pa.com.toFixed(1)}</div><div class="lbl">统率</div></div>
+            <div class="stat-box"><div class="val" id="pvBuild" style="color:var(--text)">${pa.buildAtk.toFixed(1)}</div><div class="lbl">拆迁</div></div>
           </div>
         </div>
 
@@ -1718,9 +1845,33 @@
         b.onclick = () => { detailTab = b.dataset.dtab; renderDetail(body); };
       });
       if (detailTab === 'codex' && cx) {
-        body.querySelector('#pvBody').oninput = (e) => { pvBody = Number(e.target.value); renderDetail(body); };
-        body.querySelector('#pvBook').oninput = (e) => { pvBook = Number(e.target.value); renderDetail(body); };
-        body.querySelector('#pvWp').oninput = (e) => { pvWp = Number(e.target.value); renderDetail(body); };
+        const updatePreviewInPlace = () => {
+          const pa = calcPreviewAttrs(cx, pvBody, pvBook);
+          const elBodyVal = body.querySelector('#pvBodyVal');
+          const elBookVal = body.querySelector('#pvBookVal');
+          const elWpVal = body.querySelector('#pvWpVal');
+          const elAddPts = body.querySelector('#pvAddPts');
+          const elForce = body.querySelector('#pvForce');
+          const elBrain = body.querySelector('#pvBrain');
+          const elCom = body.querySelector('#pvCom');
+          const elBuild = body.querySelector('#pvBuild');
+          const elWpBadge = body.querySelector('#pvWpBadge');
+          if (elBodyVal) elBodyVal.textContent = `${pvBody}红`;
+          if (elBookVal) elBookVal.textContent = `${pvBook}星`;
+          if (elWpVal) elWpVal.textContent = `${pvWp}星`;
+          if (elAddPts) elAddPts.textContent = `+${pa.addPts}点`;
+          if (elForce) elForce.textContent = pa.force.toFixed(1);
+          if (elBrain) elBrain.textContent = pa.brain.toFixed(1);
+          if (elCom) elCom.textContent = pa.com.toFixed(1);
+          if (elBuild) elBuild.textContent = pa.buildAtk.toFixed(1);
+          if (elWpBadge) elWpBadge.textContent = `${pvWp}星 预览`;
+          body.querySelectorAll('[data-wp-star]').forEach((cell) => {
+            cell.classList.toggle('active', Number(cell.dataset.wpStar) === pvWp);
+          });
+        };
+        body.querySelector('#pvBody').oninput = (e) => { pvBody = Number(e.target.value); updatePreviewInPlace(); };
+        body.querySelector('#pvBook').oninput = (e) => { pvBook = Number(e.target.value); updatePreviewInPlace(); };
+        body.querySelector('#pvWp').oninput = (e) => { pvWp = Number(e.target.value); updatePreviewInPlace(); };
       } else if (detailTab === 'calibrate') {
         body.querySelector('#cSave').onclick = () => {
           commitEvent({
@@ -1818,6 +1969,7 @@
     document.getElementById('inputGistToken').value = syncCfg.token || '';
     document.getElementById('chkAutoSync').checked = !!syncCfg.autoSync;
     document.getElementById('exportHint').textContent = ledger.settings.lastExportAt ? `上次导出/回流：${ledger.settings.lastExportAt}` : '尚未导出过备份';
+    document.getElementById('chkAutoFreeDraws').checked = !!(ledger.settings && ledger.settings.autoFreeDrawsEnabled !== false);
     document.getElementById('chkAutoGold').checked = !!ledger.settings.autoGoldEnabled;
     document.getElementById('inputStopGoldDate').value = ledger.settings.stopGoldFromDate || '';
     document.getElementById('inputSeasonName').value = ledger.baseSnapshot.seasonName || '';
@@ -1993,6 +2145,37 @@
       reader.readAsText(file);
     };
 
+    document.getElementById('chkAutoFreeDraws').onchange = (e) => {
+      ledger.settings.autoFreeDrawsEnabled = e.target.checked;
+      bumpLocalRev();
+      persistLedger();
+      render();
+      showToast(e.target.checked ? '已开启 0点/12点 自动 +2 抽' : '已关闭 0点/12点 自动 +2 抽');
+    };
+    document.getElementById('btnManageAutoDraws').onclick = () => {
+      const renderSlotsModal = (body) => {
+        const slots = Object.keys(ledger.autoDrawSlots || {}).sort().reverse().slice(0, 14);
+        body.innerHTML = slots.length ? slots.map((k) => {
+          const st = ledger.autoDrawSlots[k];
+          const isSkip = st === 'skipped';
+          const lbl = `${k.slice(0, 10)} ${k.slice(11, 13) === '00' ? '00:00' : '12:00'}`;
+          return `<div class="field-row"><span>${lbl}</span><button type="button" class="status-toggle ${isSkip ? 'off' : 'on'}" data-adslot="${k}">${isSkip ? '已回退(0)' : '已计(+2)'}</button></div>`;
+        }).join('') : '<div class="hint-text">暂无基线之后的 0点/12点 自动节点</div>';
+        body.querySelectorAll('[data-adslot]').forEach((b) => {
+          b.onclick = () => {
+            const k = b.dataset.adslot;
+            const cur = ledger.autoDrawSlots[k];
+            ledger.autoDrawSlots[k] = cur === 'skipped' ? 'confirmed' : 'skipped';
+            bumpLocalRev();
+            persistLedger();
+            render();
+            renderSlotsModal(body);
+          };
+        });
+      };
+      openModal('核对 / 回退近期 0点 / 12点 抽卡', '', renderSlotsModal);
+    };
+
     document.getElementById('chkAutoGold').onchange = (e) => {
       ledger.settings.autoGoldEnabled = e.target.checked;
       persistLedger();
@@ -2063,7 +2246,11 @@
       showToast('已恢复内置初始台账');
     };
 
-    let lastSeenDate = fmtDate(nowBeijing());
+    const getCurSlotKey = () => {
+      const n = nowBeijing();
+      return `${fmtDate(n)}_${n.getUTCHours() >= 12 ? '12' : '00'}`;
+    };
+    let lastSeenSlot = getCurSlotKey();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
         render();
@@ -2074,8 +2261,8 @@
       if (isSyncConfigured() && syncCfg.autoSync) syncWithGist({ mode: 'auto', silent: true });
     });
     setInterval(() => {
-      const curD = fmtDate(nowBeijing());
-      if (curD !== lastSeenDate) { lastSeenDate = curD; render(); }
+      const curSlot = getCurSlotKey();
+      if (curSlot !== lastSeenSlot) { lastSeenSlot = curSlot; render(); }
     }, 60000);
   }
 
