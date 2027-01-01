@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.2.1';
   const STORAGE_KEY = 'jz_gacha_ledger_v1';
   const UI_PREF_KEY = 'jz_gacha_ui_pref_v1';
   const SYNC_CFG_KEY = 'jz_gacha_sync_cfg_v1';
@@ -1613,7 +1613,7 @@
     let detailTab = cx ? 'codex' : 'calibrate';
     let pvBody = h.owned ? h.bodyStar : 0;
     let pvBook = h.hasBook ? h.bookStar : 0;
-    let pvWp = 1;
+    let pvWp = 0;
 
     function buildCodexHtml() {
       if (!cx) return '<div class="hint-text">暂未加载该武将图鉴数据。</div>';
@@ -1625,29 +1625,43 @@
         return obj ? Object.values(obj)[0] : 1;
       }) : [1, 1, 1, 2, 2, 3];
 
-      const wpLvlRows = wp ? [1, 2, 3, 4, 5, 6].map((lv) => {
-        const vals = wpTokens.slice(0, 3).map((tk) => tk.values && tk.values.length >= lv ? fmtTokenVal(tk.values[lv - 1], tk.isPct) : null).filter(Boolean);
-        return `<div class="wp-lvl-cell ${lv === pvWp ? 'active' : ''}"><strong>Lv${lv}</strong> (图${wpCost[lv - 1]})<br/>${vals.length ? escHtml(vals.join(' / ')) : '-'}</div>`;
+      const wpLvlRows = wp ? [0, 1, 2, 3, 4, 5].map((st) => {
+        const vals = wpTokens.slice(0, 3).map((tk) => tk.values && tk.values.length >= st + 1 ? fmtTokenVal(tk.values[st], tk.isPct) : null).filter(Boolean);
+        return `<div class="wp-lvl-cell ${st === pvWp ? 'active' : ''}"><strong>${st}星</strong> (图${wpCost[st]})<br/>${vals.length ? escHtml(vals.join(' / ')) : '-'}</div>`;
       }).join('') : '';
 
-      const skillsHtml = (cx.skills || []).map((sk) => `
+      const skillsHtml = (cx.skills || []).map((sk) => {
+        const lbl = sk.tag || (sk.isBook ? (sk.slot > 4 ? '兵书技能' : '兵书') : `技能${sk.slot}`);
+        const badgeTxt = sk.slot === 4 ? '满5星' : (sk.levelMax === 1 ? '固定' : `满${sk.levelMax}级`);
+        return `
         <div class="skill-card ${sk.isBook ? 'book' : ''}">
           <div class="skill-head">
-            <span>${sk.isBook ? '📖 兵书' : `技能${sk.slot}`} · ${escHtml(sk.name)}</span>
-            <span class="badge ${sk.isBook ? 'badge-gold' : 'badge-muted'}">满${sk.levelMax}级</span>
+            <span>${sk.isBook ? '📖 ' : ''}${escHtml(lbl)} · ${escHtml(sk.name)}</span>
+            <span class="badge ${sk.isBook ? 'badge-gold' : 'badge-muted'}">${badgeTxt}</span>
           </div>
           <div class="skill-desc">${escHtml(sk.desc)}</div>
-        </div>
-      `).join('');
+        </div>`;
+      }).join('');
 
       const wpHtml = wp ? `
         <div class="skill-card weapon">
           <div class="skill-head">
             <span>⚔ 专武 · ${escHtml(wp.name)}</span>
-            <span class="badge badge-gold">Lv${pvWp} 预览</span>
+            <span class="badge badge-gold">${pvWp}星 预览</span>
           </div>
           <div class="skill-desc">${escHtml(wp.desc)}</div>
           <div class="wp-lvl-grid">${wpLvlRows}</div>
+        </div>
+      ` : '';
+
+      const wupoHtml = cx.wupo ? `
+        <div class="skill-card" style="border-color: rgba(242, 109, 109, 0.55);">
+          <div class="skill-head">
+            <span>🔥 武魄 · ${escHtml(cx.wupo.name)}</span>
+            <span class="badge badge-red">${escHtml(cx.wupo.tokenName)} (${(cx.wupo.costs || [1,1,2,3]).join('/')})</span>
+          </div>
+          <div class="skill-desc">${escHtml(cx.wupo.desc)}</div>
+          <div class="hint-text" style="margin-top:5px;">激活/1/2/3 级数值（共需 7 个令牌，仅大地图生效）</div>
         </div>
       ` : '';
 
@@ -1665,7 +1679,7 @@
           <div class="card-title" style="margin-bottom:4px;"><span>成长预览（50级白板 + 升红加点）</span><span class="badge badge-gold">+${pa.addPts}点</span></div>
           <div class="slider-row"><span>本体红度</span><input type="range" id="pvBody" min="0" max="5" value="${pvBody}" /><strong>${pvBody}红</strong></div>
           <div class="slider-row"><span>兵书星级</span><input type="range" id="pvBook" min="0" max="5" value="${pvBook}" /><strong>${pvBook}星</strong></div>
-          <div class="slider-row"><span>专武等级</span><input type="range" id="pvWp" min="1" max="6" value="${pvWp}" /><strong>Lv${pvWp}</strong></div>
+          <div class="slider-row"><span>专武星级</span><input type="range" id="pvWp" min="0" max="5" value="${pvWp}" /><strong>${pvWp}星</strong></div>
           <div class="stat-grid-4">
             <div class="stat-box"><div class="val" style="${pa.mainKey==='force'?'color:var(--gold)':'color:var(--text)'}">${pa.force.toFixed(1)}</div><div class="lbl">武力</div></div>
             <div class="stat-box"><div class="val" style="${pa.mainKey==='brain'?'color:var(--gold)':'color:var(--text)'}">${pa.brain.toFixed(1)}</div><div class="lbl">智力</div></div>
@@ -1676,6 +1690,7 @@
 
         ${skillsHtml}
         ${wpHtml}
+        ${wupoHtml}
       `;
     }
 
