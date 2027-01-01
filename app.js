@@ -4,9 +4,11 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.0.0';
+  const APP_VERSION = '1.1.0';
   const STORAGE_KEY = 'jz_gacha_ledger_v1';
   const UI_PREF_KEY = 'jz_gacha_ui_pref_v1';
+  const SYNC_CFG_KEY = 'jz_gacha_sync_cfg_v1';
+  const GIST_FILENAME = 'jz_gacha_ledger.json';
 
   const STEP_COST = [10, 10, 20, 20, 30]; // 0->1..4->5
   const CUM_CARDS = [0, 1, 2, 4, 6, 9];
@@ -582,7 +584,23 @@
     if (!obj.baseSnapshot.boxes || typeof obj.baseSnapshot.boxes !== 'object') obj.baseSnapshot.boxes = { universalCore: 0, exclusiveBook: {} };
     if (!obj.baseSnapshot.boxes.exclusiveBook || typeof obj.baseSnapshot.boxes.exclusiveBook !== 'object') obj.baseSnapshot.boxes.exclusiveBook = {};
     if (!Array.isArray(obj.baseSnapshot.historyDrops)) obj.baseSnapshot.historyDrops = [];
+    if (!obj.syncMeta || typeof obj.syncMeta !== 'object') obj.syncMeta = { rev: 0, updatedAt: '', source: '' };
+    if (typeof obj.syncMeta.rev !== 'number' || !Number.isFinite(obj.syncMeta.rev)) obj.syncMeta.rev = 0;
+    if (typeof obj.syncMeta.updatedAt !== 'string') obj.syncMeta.updatedAt = '';
+    if (typeof obj.syncMeta.source !== 'string') obj.syncMeta.source = '';
     return obj;
+  }
+
+  function decideSyncAction(localRev, remoteRev, lastSyncedRev) {
+    const l = Number(localRev) || 0;
+    const r = Number(remoteRev) || 0;
+    const s = Number(lastSyncedRev) || 0;
+    const localDirty = l > s;
+    const remoteNew = r > s;
+    if (localDirty && remoteNew) return 'conflict';
+    if (remoteNew && !localDirty) return 'pull';
+    if (localDirty && !remoteNew) return 'push';
+    return 'noop';
   }
 
   function deleteEventCascade(lgr, id) {
@@ -612,6 +630,7 @@
     computeState,
     validateLedger,
     normalizeLedger,
+    decideSyncAction,
     deleteEventCascade,
     generateBroadcastMd,
     generateDeltaMd,
@@ -624,6 +643,10 @@
 
   /* ================= Browser UI Application ================= */
   let ledger = loadLedger();
+  let syncCfg = loadSyncCfg();
+  let syncState = 'idle'; // idle | syncing | synced | pending | conflict | error
+  let syncPushTimer = null;
+  let syncInFlight = false;
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
   let activePool = uiPref.pool || 'main';
@@ -631,6 +654,270 @@
   let activeHistFilter = 'ALL';
   let zyMode = uiPref.zyMode || 'pure'; // 'pure' | 'plus10'
   let currentState = null;
+
+  function loadSyncCfg() {
+    try {
+      const c = JSON.parse(localStorage.getItem(SYNC_CFG_KEY) || '{}');
+      return {
+        gistId: typeof c.gistId === 'string' ? c.gistId.trim() : '',
+        token: typeof c.token === 'string' ? c.token.trim() : '',
+        autoSync: c.autoSync !== false,
+        lastSyncedRev: Number(c.lastSyncedRev) || 0,
+        lastSyncAt: typeof c.lastSyncAt === 'string' ? c.lastSyncAt : '',
+        lastError: typeof c.lastError === 'string' ? c.lastError : '',
+      };
+    } catch {
+      return { gistId: '', token: '', autoSync: true, lastSyncedRev: 0, lastSyncAt: '', lastError: '' };
+    }
+  }
+  function saveSyncCfg() {
+    try { localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(syncCfg)); } catch {}
+  }
+  function isSyncConfigured() {
+    return !!(syncCfg.gistId && syncCfg.token);
+  }
+  function updateSyncIndicator() {
+    const dot = document.getElementById('saveIndicator');
+    const badge = document.getElementById('syncBadge');
+    const stText = document.getElementById('syncStatusText');
+    if (dot) {
+      dot.className = 'save-dot';
+      if (!isSyncConfigured()) {
+        dot.textContent = '离线已保存';
+      } else if (syncState === 'syncing') {
+        dot.textContent = '☁ 同步中…';
+        dot.classList.add('syncing');
+      } else if (syncState === 'pending') {
+        dot.textContent = '☁ 待同步';
+        dot.classList.add('pending');
+      } else if (syncState === 'conflict') {
+        dot.textContent = '☁ 冲突';
+        dot.classList.add('error');
+      } else if (syncState === 'error') {
+        dot.textContent = '☁ 同步失败';
+        dot.classList.add('error');
+      } else {
+        dot.textContent = '☁ 已同步';
+      }
+    }
+    if (badge) {
+      badge.className = 'badge ' + (!isSyncConfigured() ? 'badge-muted' : (syncState === 'synced' || syncState === 'idle' ? 'badge-green' : (syncState === 'conflict' || syncState === 'error' ? 'badge-red' : 'badge-gold')));
+      badge.textContent = !isSyncConfigured() ? '未配置' : (syncState === 'syncing' ? '同步中' : syncState === 'pending' ? '待上传' : syncState === 'conflict' ? '有冲突' : syncState === 'error' ? '失败' : '已连接');
+    }
+    if (stText && isSyncConfigured()) {
+      const localRev = (ledger.syncMeta && ledger.syncMeta.rev) || 0;
+      const errPart = syncCfg.lastError ? ` · 错误：${escHtml(syncCfg.lastError)}` : '';
+      stText.innerHTML = `上次同步：${escHtml(syncCfg.lastSyncAt || '尚未同步')} · 本机 r${localRev} / 已同步 r${syncCfg.lastSyncedRev}${errPart}`;
+    }
+  }
+
+  function bumpLocalRev() {
+    if (!ledger.syncMeta || typeof ledger.syncMeta !== 'object') ledger.syncMeta = { rev: 0, updatedAt: '', source: '' };
+    ledger.syncMeta.rev = (Number(ledger.syncMeta.rev) || 0) + 1;
+    ledger.syncMeta.updatedAt = new Date().toISOString();
+    ledger.syncMeta.source = 'mobile-pwa';
+    if (isSyncConfigured()) {
+      syncState = 'pending';
+      updateSyncIndicator();
+      if (syncCfg.autoSync) scheduleSyncPush();
+    }
+  }
+
+  function scheduleSyncPush() {
+    clearTimeout(syncPushTimer);
+    syncPushTimer = setTimeout(() => {
+      if (isSyncConfigured() && syncCfg.autoSync && navigator.onLine !== false) {
+        syncWithGist({ mode: 'auto', silent: true });
+      }
+    }, 2000);
+  }
+
+  async function fetchRemoteGist() {
+    const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId)}`, {
+      method: 'GET',
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${syncCfg.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    const data = await resp.json();
+    const files = data.files || {};
+    const fObj = files[GIST_FILENAME] || Object.values(files)[0];
+    if (!fObj) throw new Error('Gist 中无台账文件');
+    let content = fObj.content;
+    if (fObj.truncated && fObj.raw_url) {
+      const rr = await fetch(fObj.raw_url, { cache: 'no-store' });
+      content = await rr.text();
+    }
+    const parsed = JSON.parse(content);
+    const err = validateLedger(parsed);
+    if (err) throw new Error(`云端格式异常: ${err}`);
+    return normalizeLedger(parsed);
+  }
+
+  async function pushRemoteGist(obj) {
+    const body = {
+      files: {
+        [GIST_FILENAME]: {
+          content: JSON.stringify(obj, null, 2),
+        },
+      },
+    };
+    const resp = await fetch(`https://api.github.com/gists/${encodeURIComponent(syncCfg.gistId)}`, {
+      method: 'PATCH',
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${syncCfg.token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}`);
+    }
+    return true;
+  }
+
+  function openSyncConflictModal(remoteLedger) {
+    const localSt = computeState(ledger, fmtDate(nowBeijing()));
+    const remoteSt = computeState(remoteLedger, fmtDate(nowBeijing()));
+    const lRev = (ledger.syncMeta && ledger.syncMeta.rev) || 0;
+    const rRev = (remoteLedger.syncMeta && remoteLedger.syncMeta.rev) || 0;
+    openModal('发现双端台账分叉（请二选一）', `
+      <div style="font-size:12px;line-height:1.7;margin-bottom:10px;">
+        <div><strong>本机 (r${lRev})</strong>：三皇 ${escHtml(localSt.pools.main.emperorPity)} / 核心 ${escHtml(localSt.pools.main.corePity)} / 金契 ${escHtml(localSt.gold)} / 流水 ${ledger.events.length} 笔</div>
+        <div><strong>云端 (r${rRev})</strong>：三皇 ${escHtml(remoteSt.pools.main.emperorPity)} / 核心 ${escHtml(remoteSt.pools.main.corePity)} / 金契 ${escHtml(remoteSt.gold)} / 流水 ${remoteLedger.events.length} 笔</div>
+      </div>
+      <div class="btn-grid-2">
+        <button class="btn btn-outline" id="mUseRemote">用云端覆盖本机</button>
+        <button class="btn btn-primary" id="mUseLocal">用本机覆盖云端</button>
+      </div>
+    `, (body) => {
+      body.querySelector('#mUseRemote').onclick = () => {
+        try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(ledger)); } catch {}
+        ledger = remoteLedger;
+        syncCfg.lastSyncedRev = rRev;
+        syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
+        syncCfg.lastError = '';
+        syncState = 'synced';
+        saveSyncCfg();
+        persistLedger();
+        closeModal();
+        render();
+        showToast('已采用云端台账');
+      };
+      body.querySelector('#mUseLocal').onclick = async () => {
+        closeModal();
+        if (!ledger.syncMeta) ledger.syncMeta = { rev: 0, updatedAt: '', source: '' };
+        ledger.syncMeta.rev = Math.max(lRev, rRev) + 1;
+        ledger.syncMeta.updatedAt = new Date().toISOString();
+        ledger.syncMeta.source = 'mobile-conflict-win';
+        persistLedger();
+        await syncWithGist({ mode: 'push', silent: false });
+      };
+    });
+  }
+
+  async function syncWithGist(opts) {
+    const mode = (opts && opts.mode) || 'auto';
+    const silent = !!(opts && opts.silent);
+    if (!isSyncConfigured()) {
+      if (!silent) showToast('请先在设置填入 Gist ID 与 Token');
+      return;
+    }
+    if (syncInFlight) return;
+    if (navigator.onLine === false) {
+      syncState = 'pending';
+      updateSyncIndicator();
+      if (!silent) showToast('当前离线，连网后将自动同步');
+      return;
+    }
+    syncInFlight = true;
+    syncState = 'syncing';
+    updateSyncIndicator();
+    try {
+      const remote = await fetchRemoteGist();
+      const lRev = (ledger.syncMeta && ledger.syncMeta.rev) || 0;
+      const rRev = (remote.syncMeta && remote.syncMeta.rev) || 0;
+
+      if (mode === 'pull') {
+        try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(ledger)); } catch {}
+        ledger = remote;
+        syncCfg.lastSyncedRev = rRev;
+        syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
+        syncCfg.lastError = '';
+        syncState = 'synced';
+        saveSyncCfg();
+        persistLedger();
+        render();
+        if (!silent) showToast(`已拉取云端 (r${rRev})`);
+      } else if (mode === 'push') {
+        if (!ledger.syncMeta) ledger.syncMeta = { rev: 0, updatedAt: '', source: '' };
+        if (ledger.syncMeta.rev <= rRev) {
+          ledger.syncMeta.rev = rRev + 1;
+          ledger.syncMeta.updatedAt = new Date().toISOString();
+          ledger.syncMeta.source = 'mobile-push';
+          persistLedger();
+        }
+        await pushRemoteGist(ledger);
+        syncCfg.lastSyncedRev = ledger.syncMeta.rev;
+        syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
+        syncCfg.lastError = '';
+        syncState = 'synced';
+        saveSyncCfg();
+        updateSyncIndicator();
+        if (!silent) showToast(`已上传云端 (r${ledger.syncMeta.rev})`);
+      } else {
+        const action = decideSyncAction(lRev, rRev, syncCfg.lastSyncedRev);
+        if (action === 'pull') {
+          try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(ledger)); } catch {}
+          ledger = remote;
+          syncCfg.lastSyncedRev = rRev;
+          syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
+          syncCfg.lastError = '';
+          syncState = 'synced';
+          saveSyncCfg();
+          persistLedger();
+          render();
+          if (!silent) showToast(`已同步云端最新 (r${rRev})`);
+        } else if (action === 'push') {
+          await pushRemoteGist(ledger);
+          syncCfg.lastSyncedRev = lRev;
+          syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
+          syncCfg.lastError = '';
+          syncState = 'synced';
+          saveSyncCfg();
+          updateSyncIndicator();
+          if (!silent) showToast(`已上传至云端 (r${lRev})`);
+        } else if (action === 'conflict') {
+          syncState = 'conflict';
+          syncCfg.lastError = '';
+          updateSyncIndicator();
+          openSyncConflictModal(remote);
+        } else {
+          syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
+          syncCfg.lastError = '';
+          syncState = 'synced';
+          saveSyncCfg();
+          updateSyncIndicator();
+          if (!silent) showToast('云端与本机已一致');
+        }
+      }
+    } catch (e) {
+      syncState = 'error';
+      syncCfg.lastError = e && e.message ? e.message : '网络异常';
+      saveSyncCfg();
+      updateSyncIndicator();
+      if (!silent) showToast(`同步失败：${syncCfg.lastError}`);
+    } finally {
+      syncInFlight = false;
+    }
+  }
 
   function loadUiPref() {
     try {
@@ -670,6 +957,7 @@
   function commitEvent(ev) {
     ledger.events.push({ id: genId(), at: fmtDateTime(nowBeijing()), ...ev });
     ledger.redoStack = [];
+    bumpLocalRev();
     persistLedger();
     render();
     if (navigator.vibrate) try { navigator.vibrate(12); } catch {}
@@ -679,6 +967,7 @@
     if (!ledger.events.length) return;
     const popped = ledger.events.pop();
     ledger.redoStack.push(popped);
+    bumpLocalRev();
     persistLedger();
     render();
     showToast(`已撤销：${describeEventShort(popped)}`);
@@ -688,6 +977,7 @@
     if (!ledger.redoStack.length) return;
     const ev = ledger.redoStack.pop();
     ledger.events.push(ev);
+    bumpLocalRev();
     persistLedger();
     render();
     showToast(`已重做：${describeEventShort(ev)}`);
@@ -759,6 +1049,7 @@
     renderHeroesTab();
     renderHistoryTab();
     renderSettingsTab();
+    updateSyncIndicator();
   }
 
   function renderDrawTab() {
@@ -893,6 +1184,7 @@
       </div>`;
     document.getElementById('btnToggleTodayGold').onclick = () => {
       ledger.goldDays[s.today] = (isSkipped || isNone) ? 'confirmed' : 'skipped';
+      bumpLocalRev();
       persistLedger();
       render();
       showToast((isSkipped || isNone) ? '已记录今日 +15 金契' : '已冲回今日 -15 金契');
@@ -1242,6 +1534,7 @@
       btn.onclick = () => {
         const id = btn.dataset.del;
         const removed = deleteEventCascade(ledger, id);
+        bumpLocalRev();
         persistLedger();
         render();
         showToast(removed > 1 ? `已级联删除 ${removed} 笔关联记录` : '已删除并重算');
@@ -1250,6 +1543,9 @@
   }
 
   function renderSettingsTab() {
+    document.getElementById('inputGistId').value = syncCfg.gistId || '';
+    document.getElementById('inputGistToken').value = syncCfg.token || '';
+    document.getElementById('chkAutoSync').checked = !!syncCfg.autoSync;
     document.getElementById('exportHint').textContent = ledger.settings.lastExportAt ? `上次导出/回流：${ledger.settings.lastExportAt}` : '尚未导出过备份';
     document.getElementById('chkAutoGold').checked = !!ledger.settings.autoGoldEnabled;
     document.getElementById('inputStopGoldDate').value = ledger.settings.stopGoldFromDate || '';
@@ -1305,6 +1601,47 @@
     document.getElementById('modalClose').onclick = closeModal;
     document.getElementById('modalBackdrop').onclick = (e) => {
       if (e.target.id === 'modalBackdrop') closeModal();
+    };
+
+    // Header sync indicator click
+    document.getElementById('saveIndicator').onclick = () => {
+      if (!isSyncConfigured()) {
+        activeTab = 'settings';
+        saveUiPref();
+        render();
+        showToast('请先配置私密 Gist ID 与 Token');
+      } else {
+        syncWithGist({ mode: 'auto', silent: false });
+      }
+    };
+
+    // Sync settings
+    document.getElementById('btnSyncSaveAndRun').onclick = () => {
+      syncCfg.gistId = document.getElementById('inputGistId').value.trim();
+      syncCfg.token = document.getElementById('inputGistToken').value.trim();
+      syncCfg.autoSync = document.getElementById('chkAutoSync').checked;
+      syncCfg.lastError = '';
+      saveSyncCfg();
+      updateSyncIndicator();
+      if (isSyncConfigured()) {
+        syncWithGist({ mode: 'auto', silent: false });
+      } else {
+        showToast('请填写完整的 Gist ID 与 Token');
+      }
+    };
+    document.getElementById('btnSyncPull').onclick = () => syncWithGist({ mode: 'pull', silent: false });
+    document.getElementById('btnSyncPush').onclick = () => syncWithGist({ mode: 'push', silent: false });
+    document.getElementById('btnSyncClear').onclick = () => {
+      syncCfg = { gistId: '', token: '', autoSync: true, lastSyncedRev: 0, lastSyncAt: '', lastError: '' };
+      saveSyncCfg();
+      syncState = 'idle';
+      renderSettingsTab();
+      updateSyncIndicator();
+      showToast('已清除本机云同步配置');
+    };
+    document.getElementById('chkAutoSync').onchange = (e) => {
+      syncCfg.autoSync = e.target.checked;
+      saveSyncCfg();
     };
 
     // Settings
@@ -1457,7 +1794,13 @@
 
     let lastSeenDate = fmtDate(nowBeijing());
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) render();
+      if (!document.hidden) {
+        render();
+        if (isSyncConfigured() && syncCfg.autoSync) syncWithGist({ mode: 'auto', silent: true });
+      }
+    });
+    window.addEventListener('online', () => {
+      if (isSyncConfigured() && syncCfg.autoSync) syncWithGist({ mode: 'auto', silent: true });
     });
     setInterval(() => {
       const curD = fmtDate(nowBeijing());
@@ -1474,4 +1817,7 @@
 
   bindEvents();
   render();
+  if (isSyncConfigured() && syncCfg.autoSync && navigator.onLine !== false) {
+    syncWithGist({ mode: 'auto', silent: true });
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : window);

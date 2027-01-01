@@ -72,8 +72,20 @@ html, body {
   font-size: 11px;
   color: var(--green);
   background: var(--green-dim);
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.save-dot.syncing { color: var(--cyan); background: var(--cyan-dim); }
+.save-dot.pending { color: var(--gold); background: var(--gold-dim); }
+.save-dot.error { color: var(--red); background: var(--red-dim); }
+
+.inline-link {
+  color: var(--cyan);
+  text-decoration: underline;
 }
 
 .top-sub {
@@ -617,6 +629,7 @@ html, body {
 
 .field-row:last-of-type { border-bottom: none; }
 .field-row input[type="text"],
+.field-row input[type="password"],
 .field-row input[type="date"],
 .field-row input[type="number"] {
   background: var(--surface-2);

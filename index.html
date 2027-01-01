@@ -18,7 +18,7 @@
     <header class="top-bar">
       <div class="top-title">
         <span id="seasonBadge" class="season-pill">群英荟萃 · 第42天</span>
-        <span id="saveIndicator" class="save-dot">离线已保存</span>
+        <button id="saveIndicator" class="save-dot" type="button">离线已保存</button>
       </div>
       <div class="top-sub" id="clockText">北京时间 --</div>
     </header>
@@ -72,6 +72,31 @@
 
       <!-- TAB 4: 设置与同步 -->
       <section id="tab-settings" class="tab-view">
+        <div class="card">
+          <div class="card-title"><span>☁ 云端自动同步（GitHub 私密 Gist）</span><span id="syncBadge" class="badge badge-muted">未配置</span></div>
+          <label class="field-row">
+            <span>Gist ID</span>
+            <input type="text" id="inputGistId" placeholder="填入私密 Gist ID" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>GitHub Token</span>
+            <input type="password" id="inputGistToken" placeholder="仅勾选 gist 权限" autocomplete="off" />
+          </label>
+          <label class="field-row">
+            <span>自动拉取与防抖上传</span>
+            <input type="checkbox" id="chkAutoSync" checked />
+          </label>
+          <div class="btn-grid-2 mt-8">
+            <button class="btn btn-primary" id="btnSyncSaveAndRun">保存并同步</button>
+            <button class="btn btn-outline" id="btnSyncPull">立即拉取</button>
+          </div>
+          <div class="btn-grid-2 mt-8">
+            <button class="btn btn-outline" id="btnSyncPush">立即上传</button>
+            <button class="btn btn-danger-outline" id="btnSyncClear">清除云配置</button>
+          </div>
+          <div class="hint-text" id="syncStatusText">Token 与 Gist ID 仅保存在本机浏览器，不会写入公开代码。首次配置可点 <a class="inline-link" href="https://github.com/settings/tokens/new?scopes=gist&amp;description=JZ-Gacha-Ledger" target="_blank" rel="noopener">一键生成仅 gist 权限 Token</a>。</div>
+        </div>
+
         <div class="card">
           <div class="card-title">PC 台账回流</div>
           <div class="btn-grid-2">
