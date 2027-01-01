@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.1.1';
   const STORAGE_KEY = 'jz_gacha_ledger_v1';
   const UI_PREF_KEY = 'jz_gacha_ui_pref_v1';
   const SYNC_CFG_KEY = 'jz_gacha_sync_cfg_v1';
@@ -187,26 +187,34 @@
     return added;
   }
 
-  function applyDropToHero(heroMap, heroName, part, amount, autoUpgrade) {
+  function applyDropToHero(heroMap, heroName, part, amount, autoUpgrade, isFullCard) {
     const h = heroMap[heroName];
     if (!h) return false;
     let unlocked = false;
     if (part === 'body') {
       if (!h.owned) {
-        h.owned = true;
-        h.bodyStar = 0;
-        h.bodyShards = Math.max(0, amount - 10);
-        unlocked = true;
+        if (isFullCard || amount >= 10) {
+          h.owned = true;
+          h.bodyStar = 0;
+          h.bodyShards = Math.max(0, amount - 10);
+          unlocked = true;
+        } else {
+          h.bodyShards += amount;
+        }
       } else {
         h.bodyShards += amount;
       }
       if (autoUpgrade) tryUpgradeHeroPart(h, 'body');
     } else if (part === 'book') {
       if (!h.hasBook) {
-        h.hasBook = true;
-        h.bookStar = 0;
-        h.bookShards = Math.max(0, amount - 10);
-        unlocked = true;
+        if (isFullCard || amount >= 10) {
+          h.hasBook = true;
+          h.bookStar = 0;
+          h.bookShards = Math.max(0, amount - 10);
+          unlocked = true;
+        } else {
+          h.bookShards += amount;
+        }
       } else {
         h.bookShards += amount;
       }
@@ -303,8 +311,14 @@
           historyDrops.push({ at: ev.at, pool: 'zhulu', type: dropTier, hero: hName, part, interval: null, note: ev.note || '逐鹿池出货' });
         }
 
-        applyDropToHero(heroMap, hName, part, 10, !!ev.autoUpgrade);
+        applyDropToHero(heroMap, hName, part, 10, !!ev.autoUpgrade, true);
       } else if (ev.type === 'shard') {
+        const addMain = Math.max(0, Math.floor(Number(ev.addMainDraws) || 0));
+        if (addMain > 0) {
+          pools.main.emperorPity += addMain;
+          pools.main.corePity += addMain;
+          dailyDraws[evDate] = (dailyDraws[evDate] || 0) + addMain;
+        }
         const buyShards = Math.max(0, Number(ev.buyShards != null ? ev.buyShards : ev.amount) || 0);
         const availUniv = Math.max(0, boxes.universalCore || 0);
         const reqUniv = ev.useUniversalCount != null ? Math.max(0, Math.floor(Number(ev.useUniversalCount) || 0)) : (ev.useUniversalCore ? 1 : 0);
@@ -322,7 +336,7 @@
           ? buyShards + usedUniv * 10 + usedExcl * 10
           : Math.max(0, Number(ev.amount) || 0);
         if (ev.goldDelta) gold += Number(ev.goldDelta) || 0;
-        applyDropToHero(heroMap, ev.hero, ev.part || 'book', totalAdd, !!ev.autoUpgrade);
+        applyDropToHero(heroMap, ev.hero, ev.part || 'book', totalAdd, !!ev.autoUpgrade, false);
       } else if (ev.type === 'gold_adjust') {
         gold += Number(ev.delta) || 0;
       } else if (ev.type === 'box_adjust') {
@@ -527,7 +541,12 @@
     const pMap = { main: '大池', directed: '定向', wish: '心愿', zhulu: '逐鹿' };
     if (ev.type === 'draw') return `${pMap[ev.pool] || ''} +${ev.count}`;
     if (ev.type === 'drop') return `${pMap[ev.pool] || ''} 出${ev.hero}${ev.part === 'body' ? '本体' : '兵书'}${ev.addOne ? '(+1抽)' : ev.tail > 0 ? `(余${ev.tail})` : ''}`;
-    if (ev.type === 'shard') return `${ev.hero}${ev.part === 'body' ? '将符' : '残卷'}+${ev.amount}${ev.goldDelta ? `(${ev.goldDelta}金契)` : ''}`;
+    if (ev.type === 'shard') {
+      const partLbl = ev.part === 'body' ? '将符' : '残卷';
+      const drawPart = ev.addMainDraws ? `(+${ev.addMainDraws}抽)` : '';
+      const goldPart = ev.goldDelta ? `(${ev.goldDelta}金契)` : '';
+      return `${ev.source === 'tavern' ? '散片 ' : ''}${ev.hero}${partLbl}+${ev.amount}${drawPart}${goldPart}`;
+    }
     if (ev.type === 'gold_adjust') return `金契 ${ev.delta >= 0 ? '+' : ''}${ev.delta}`;
     if (ev.type === 'hero_calibrate') return `校准 ${ev.hero}`;
     if (ev.type === 'zhulu_claim') return `领取逐鹿${ev.milestone}抽`;
@@ -1083,12 +1102,16 @@
             <div class="progress-track"><div class="progress-fill fill-purple" style="width:${corePct}%"></div></div>
           </div>
         </div>`;
+      dropRow.classList.add('cols-3');
       dropRow.innerHTML = `
         <button class="drop-btn drop-btn-core" id="btnDropCore">出核心</button>
-        <button class="drop-btn drop-btn-emp" id="btnDropEmperor">出三皇</button>`;
+        <button class="drop-btn drop-btn-emp" id="btnDropEmperor">出三皇</button>
+        <button class="drop-btn drop-btn-cyan" id="btnDropShard">散碎片</button>`;
       document.getElementById('btnDropCore').onclick = () => openDropModal('main', 'core');
       document.getElementById('btnDropEmperor').onclick = () => openDropModal('main', 'emperor');
+      document.getElementById('btnDropShard').onclick = () => openShardModal();
     } else if (activePool === 'directed') {
+      dropRow.classList.remove('cols-3');
       poolEl.innerHTML = `
         <div class="pity-grid">
           <div class="pity-card single directed">
@@ -1103,6 +1126,7 @@
       document.getElementById('btnDropDirBook').onclick = () => openDropModal('directed', 'core', '周瑜', 'book');
       document.getElementById('btnDropDirBody').onclick = () => openDropModal('directed', 'core', '周瑜', 'body');
     } else if (activePool === 'wish') {
+      dropRow.classList.remove('cols-3');
       const wp = s.pools.wish.pity;
       const pct = wp == null ? 0 : Math.min(100, (wp / WISH_REF) * 100);
       poolEl.innerHTML = `
@@ -1131,6 +1155,7 @@
         });
       };
     } else {
+      dropRow.classList.remove('cols-3');
       const zd = s.pools.zhulu.draws;
       const pct = Math.min(100, (zd / ZHULU_REF) * 100);
       poolEl.innerHTML = `
@@ -1220,6 +1245,87 @@
     document.getElementById('lastOpText').textContent = lastEv ? `上笔：${describeEventShort(lastEv)} (${lastEv.at.slice(11, 16)})` : `基准：${ledger.baseSnapshot.asOf}`;
     document.getElementById('btnUndo').disabled = ledger.events.length === 0;
     document.getElementById('btnRedo').disabled = ledger.redoStack.length === 0;
+  }
+
+  function openShardModal() {
+    const s = currentState;
+    if (!s.heroes.length) {
+      showToast('当前无可选武将，请先导入台账');
+      return;
+    }
+    const sorted = s.heroes.slice().sort((a, b) => {
+      const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
+      const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
+      if (ta !== tb) return ta - tb;
+      if ((a.tier === '皇') !== (b.tier === '皇')) return a.tier === '皇' ? -1 : 1;
+      return b.bodyStar + b.bookStar - (a.bodyStar + a.bookStar);
+    });
+    const opts = sorted.map((h) => `<option value="${escHtml(h.name)}" ${h.name === '周瑜' ? 'selected' : ''}>${escHtml(h.name)}（${h.faction}·${h.team}）</option>`).join('');
+    openModal('酒肆散碎片（不重置水位）', `
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择武将</div>
+      <select class="modal-input" id="mShHero">${opts}</select>
+      <div class="pick-grid" style="grid-template-columns:1fr 1fr;">
+        <button type="button" class="pick-btn active purple" data-spart="book">兵书残卷</button>
+        <button type="button" class="pick-btn" data-spart="body">本体将符</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">碎片数量</div>
+      <div class="pick-grid" style="grid-template-columns:repeat(4,1fr);">
+        <button type="button" class="pick-btn active" data-scnt="1">+1</button>
+        <button type="button" class="pick-btn" data-scnt="2">+2</button>
+        <button type="button" class="pick-btn" data-scnt="3">+3</button>
+        <button type="button" class="pick-btn" data-scnt="5">+5</button>
+      </div>
+      <input type="number" class="modal-input" id="mShAmt" min="1" max="100" value="1" />
+      <label class="field-row" style="border:none;">
+        <span>同时记 +1 抽（不重置水位）</span>
+        <input type="checkbox" id="mShAddDraw" />
+      </label>
+      <label class="field-row" style="border:none;">
+        <span>满碎片时自动解锁/进阶</span>
+        <input type="checkbox" id="mShAutoUp" checked />
+      </label>
+      <button class="btn btn-primary btn-full mt-8" id="mShConfirm">确认记录散碎片</button>
+    `, (body) => {
+      let part = 'book';
+      const amtInput = body.querySelector('#mShAmt');
+      body.querySelectorAll('[data-spart]').forEach((btn) => {
+        btn.onclick = () => {
+          part = btn.dataset.spart;
+          body.querySelectorAll('[data-spart]').forEach((b) => b.classList.remove('active', 'purple'));
+          btn.classList.add('active');
+          if (part === 'book') btn.classList.add('purple');
+        };
+      });
+      body.querySelectorAll('[data-scnt]').forEach((btn) => {
+        btn.onclick = () => {
+          amtInput.value = btn.dataset.scnt;
+          body.querySelectorAll('[data-scnt]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+        };
+      });
+      body.querySelector('#mShConfirm').onclick = () => {
+        const hero = body.querySelector('#mShHero').value;
+        const amount = Math.floor(Number(amtInput.value));
+        if (!hero || !Number.isFinite(amount) || amount < 1 || amount > 100) {
+          showToast('请输入 1~100 之间的碎片数');
+          return;
+        }
+        const addMainDraws = body.querySelector('#mShAddDraw').checked ? 1 : 0;
+        const autoUpgrade = body.querySelector('#mShAutoUp').checked;
+        commitEvent({
+          type: 'shard',
+          pool: 'main',
+          source: 'tavern',
+          hero,
+          part,
+          amount,
+          addMainDraws,
+          autoUpgrade,
+        });
+        closeModal();
+        showToast(`已记录：${hero}${part === 'body' ? '将符' : '残卷'}+${amount}${addMainDraws ? '（+1抽）' : ''}`);
+      };
+    });
   }
 
   function openDropModal(pool, defaultTier, preHero, prePart) {
