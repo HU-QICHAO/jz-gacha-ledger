@@ -52,7 +52,31 @@
           <button class="chip" data-faction="蜀">蜀</button>
           <button class="chip" data-faction="吴">吴</button>
           <button class="chip" data-faction="群">群</button>
-          <button class="chip" data-faction="TOP5">前五队</button>
+        </div>
+        <div class="faction-filter role-filter" id="roleFilter">
+          <button class="chip active" data-role="ALL">全部定位</button>
+          <button class="chip" data-role="TOP5">前五队</button>
+          <button class="chip" data-role="SHIELD_S">盾S</button>
+          <button class="chip" data-role="ARCHER_S">弓S</button>
+          <button class="chip" data-role="CAV_S">骑S</button>
+          <button class="chip" data-role="EMPEROR">皇将</button>
+          <button class="chip" data-role="WUPO">有武魄</button>
+          <button class="chip" data-role="UNMAX_BOOK">未满书</button>
+          <button class="chip" data-role="UNOWNED">未招募</button>
+        </div>
+        <div class="sort-bar" id="heroSortBar">
+          <select id="heroSortSelect" class="sort-select" aria-label="排序方式">
+            <option value="default">阵营与红度（默认）</option>
+            <option value="red">综合养成（总红度）</option>
+            <option value="body">本体红度</option>
+            <option value="book">兵书星级</option>
+            <option value="bookGap">离满书最近</option>
+            <option value="team">编队优先（1~5队）</option>
+            <option value="season">登场赛季</option>
+            <option value="mainAttr">主属性（50级+当前红度）</option>
+          </select>
+          <button type="button" id="btnSortDir" class="mini-btn">↓ 降序</button>
+          <span id="heroCountBadge" class="sort-count">0/0</span>
         </div>
         <div id="heroList" class="hero-list"></div>
       </section>
