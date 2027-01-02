@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.9.4';
+  const APP_VERSION = '1.9.5';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -383,7 +383,6 @@
     { id: 'c89_land', stage: 's3', cat: 'land', lv: '9章·22级', title: '22级打外城8级地（凑4200势力）', detail: '3500经验/块，3900/小时，240势/块。', subs: ['外城换占约18块8级地（4320势）'] },
     { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '首次真屯田：外城8级地', detailPaid: '石场+林场约1:1。', detailFree: '全屯短板石/木，禁屯粮铜。', subs: ['外城8级石场/林场开屯'] },
     { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·收尾', title: '科技20级、破贼5、技能60，凑59万繁荣', detail: '8本军事府上限4级；以下全升完达59.2万（不点城防）。', subs: ['弓攻Ⅰ/骑攻Ⅰ/弓防Ⅰ/骑防Ⅰ 各5级（共20级）', '破贼平寇第5章 + 技能总级 60', '民居 1→7级 + 钱庄 1→7级', '募兵所/木料仓/石料库/木工坊/石作坊 升8级 + 磨坊 7级', '弓兵营/骑兵营/盾兵营 7→8级（凑满59.2万）'] },
-    { id: 'sat_shop', stage: 's3', cat: 'build', lv: '周六·商店', title: '周六换木石铜 → 周日买2个聚义令', detail: '2天约16000贡献；先建筑后令牌。', subs: ['周六：石料 10份(30万 / 4200贡献)', '周六：木材 10份(30万 / 4200贡献)', '周六：铜币按缺口(420贡献/3万)', '周日：聚义令 ×2(5600贡献)', '余下补粮草或2小时研究加速'] },
     { id: 'c910_b9', stage: 's3', cat: 'build', lv: '10章·升9本', title: '直冲君主殿9级 → 军事府7/研学馆2/弓兵营9', detail: '9章已凑够59万；9本解锁军事府5~7级。', subs: ['2队带兵 10000 + 技能总级 80', '君主殿 9级', '军事府 4→7级 + 研学馆 2级', '弓兵营 9级（二阶弓）'] },
     { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '10章·27级', title: '扫荡8级冲27级，打外城9级+内城转换', detail: '4700经验/块，270势/块。', subs: ['扫荡8级地到 27级', '打外城9级地', '1块内城地 8级', '内城资源地转换 1次'] },
     { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '扫荡9级冲31级，打外城10级地', detail: '二阶弓 + 草丛埋伏 + 姜维武力≥181。', subs: ['扫荡9级地到 31级', '打外城10级地'] },
@@ -3893,6 +3892,7 @@
             <div><strong>1队</strong>：诸葛亮 + 姜维(主1) + 庞统(主2) · 13级地后可转贾诩/司马懿</div>
             <div><strong>2队</strong>：马超/典韦/曹操(主2副1) · 天赋：伐异·埋伏·兵势·守卫</div>
             <div><strong>科技</strong>：一阶木+石(6章起挂)，二/三阶木+石+铜，收尾点一阶辅助</div>
+            <div><strong>贡献商店</strong>：周六先换石30万+木30万+铜冲本，周日再买2个聚义令(5600)</div>
             <div class="kh-jw-strip">
               <span class="kh-jw-pill">10-11地 ≥181武</span>
               <span class="kh-jw-pill">12地 ≥191武</span>
