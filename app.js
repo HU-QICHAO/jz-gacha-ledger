@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.0.1';
+  const APP_VERSION = '2.0.2';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -1468,7 +1468,7 @@
         + (wupoLv >= 3 ? `<img class="ig-wupo-bar b2" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
         + (wupoLv >= 4 ? `<img class="ig-wupo-bar b3" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
       : '';
-    return `<div class="ig-slot-row ig-slot-wp ${(!hasBook || !hasWeapon) ? 'is-locked' : (!owned ? 'is-unowned' : '')}">`
+    return `<div class="ig-slot-row ig-slot-wp ${!hasBook ? 'is-locked' : (!owned ? 'is-unowned' : '')}">`
       + `<img class="ig-slot-bg" src="${getCardUiSrc(wpBgKey)}" alt="" />`
       + `<img class="ig-slot-ico wp" src="${getCardUiSrc('ico_wp')}" alt="" />`
       + `<img class="ig-sock-base" src="${getCardUiSrc('sock_wp_base')}" alt="" />`
@@ -3323,6 +3323,28 @@
     return html;
   }
 
+  function renderSkillRangeToLevelDesc(rawDesc, tokens, targetLv) {
+    let html = escHtml(rawDesc || '');
+    if (!Array.isArray(tokens)) return html;
+    let searchFrom = 0;
+    for (const tk of tokens) {
+      if (!tk || !tk.display || !String(tk.display).includes('→') || !Array.isArray(tk.values) || tk.values.length < 2) continue;
+      const needle = escHtml(tk.display);
+      const pos = html.indexOf(needle, searchFrom);
+      if (pos >= 0) {
+        const idx = Math.max(0, Math.min(tk.values.length - 1, (Number(targetLv) || 1) - 1));
+        const v0 = fmtTokenVal(tk.values[0], tk.isPct);
+        const vL = fmtTokenVal(tk.values[idx], tk.isPct);
+        const rep = (idx === 0 || v0 === vL)
+          ? `<strong class="dyn-val">${escHtml(v0)}</strong>`
+          : `<strong class="dyn-val">${escHtml(v0)}→${escHtml(vL)}</strong>`;
+        html = html.slice(0, pos) + rep + html.slice(pos + needle.length);
+        searchFrom = pos + rep.length;
+      }
+    }
+    return html;
+  }
+
   function renderDynamicWupoDesc(rawDesc, wupoLevel) {
     const html = escHtml(rawDesc || '');
     if (wupoLevel <= 0) return html;
@@ -3447,7 +3469,7 @@
     let pvBook = h.hasBook ? Math.max(0, Math.min(5, Number(h.bookStar) || 0)) : 0;
     let pvWp = (h.hasBook && h.hasWeapon) ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : 0;
     let pvWupo = cx && cx.wupo ? Math.max(0, Math.min(4, Number(h.wupoLevel) || 0)) : 0;
-    let pvSkillLv = 0; // 0 = 1→10级区间, 1..10 = 具体等级
+    let pvSkillLv = 10; // 1..10: 显示 1级→L级 区间
     let expandAll = false;
 
     const codexItems = [];
@@ -3502,27 +3524,12 @@
       if (it.kind === 'weapon') return `${pvWp}星`;
       if (it.kind === 'wupo') return pvWupo === 0 ? '未激' : WUPO_LEVEL_LABELS[pvWupo];
       if (it.raw && it.raw.levelMax === 1) return '固定';
-      if (it.kind === 'skill') return pvSkillLv === 0 ? `1→${(it.raw && it.raw.levelMax) || 10}` : `${pvSkillLv}级`;
+      if (it.kind === 'skill') return pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`;
       return `${(it.raw && it.raw.levelMax) || 10}级`;
     }
 
     function buildLevelGrowthHtml(it) {
-      if (expandAll) return '';
-      if (it.kind === 'skill' && Array.isArray(it.raw.tokens)) {
-        const scaling = it.raw.tokens.filter((tk) => {
-          if (!tk || !Array.isArray(tk.values) || tk.values.length < 2) return false;
-          return tk.values[0] !== tk.values[tk.values.length - 1];
-        });
-        if (!scaling.length) return '';
-        const rows = scaling.slice(0, 4).map((tk) => {
-          const vals = tk.values;
-          const step = (Number(vals[vals.length - 1]) - Number(vals[0])) / (vals.length - 1);
-          const stepStr = fmtTokenVal(Math.abs(step), tk.isPct);
-          const chips = vals.map((v, i) => `<span class="gchip ${pvSkillLv === i + 1 ? 'active' : ''}">${i + 1}:${escHtml(fmtTokenVal(v, tk.isPct))}</span>`).join('');
-          return `<div class="growth-row">${chips}<span class="growth-step-lbl">(${step >= 0 ? '+' : '-'}${escHtml(stepStr)}/级)</span></div>`;
-        }).join('');
-        return `<div class="growth-box"><div class="growth-title">每级提升（1→${it.raw.levelMax || 10}级）</div>${rows}</div>`;
-      }
+      if (expandAll || it.kind === 'skill') return '';
       if ((it.kind === 'book' || it.kind === 'weapon') && Array.isArray(it.raw.tokens)) {
         const scaling = it.raw.tokens.filter((tk) => {
           if (!tk || !Array.isArray(tk.values) || tk.values.length < 6) return false;
@@ -3553,6 +3560,15 @@
     function buildSkillCardHtml(it) {
       const growthHtml = buildLevelGrowthHtml(it);
       if (it.kind === 'book') {
+        const extraBookSkills = codexItems.filter((x) => x.kind === 'bookSkill');
+        const extraHtml = extraBookSkills.map((ex) => `
+          <div class="book-extra-sub">
+            <div class="skill-head" style="margin-bottom:3px;">
+              <div class="skill-head-left">${codexIconHtml(ex.iconKey, 'codex-icon-book')}<span>${escHtml(ex.title)}</span></div>
+              <span class="badge badge-gold">兵书技能${ex.raw.levelMax === 1 ? ' · 固定' : ''}</span>
+            </div>
+            <div class="skill-desc">${escHtml(ex.raw.desc)}</div>
+          </div>`).join('');
         return `<div class="skill-card book">
           <div class="skill-head">
             <div class="skill-head-left">${codexIconHtml(it.iconKey, 'codex-icon-book')}<span>${escHtml(it.title)}</span></div>
@@ -3560,6 +3576,7 @@
           </div>
           <div class="skill-desc">${renderDynamicTokenDesc(it.raw.desc, it.raw.tokens, pvBook, false)}</div>
           ${growthHtml}
+          ${extraHtml}
         </div>`;
       }
       if (it.kind === 'weapon') {
@@ -3587,20 +3604,26 @@
         </div>`;
       }
       const isScalingSkill = it.kind === 'skill' && it.raw.levelMax > 1;
-      const skillBadgeTxt = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 0 ? `1→${it.raw.levelMax}级` : `${pvSkillLv}级`);
+      const skillBadgeTxt = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}级`);
       return `<div class="skill-card ${it.isBook ? 'book' : ''}">
         <div class="skill-head">
           <div class="skill-head-left">${codexIconHtml(it.iconKey, it.isBook ? 'codex-icon-book' : '')}<span>${escHtml(it.title)}</span></div>
           <span class="badge ${it.isBook ? 'badge-gold' : 'badge-muted'}">${escHtml(it.typeBadge)} · ${skillBadgeTxt}</span>
         </div>
-        <div class="skill-desc">${isScalingSkill ? renderDynamicTokenDesc(it.raw.desc, it.raw.tokens, pvSkillLv - 1, pvSkillLv === 0) : escHtml(it.raw.desc)}</div>
+        ${isScalingSkill && !expandAll ? `
+          <div class="skill-lv-slider-row">
+            <span>技能等级</span>
+            <input type="range" class="sk-inline-slider" data-skslider="1" min="1" max="${it.raw.levelMax || 10}" step="1" value="${pvSkillLv}" />
+            <strong class="sk-inline-lv">${skillBadgeTxt}</strong>
+          </div>` : ''}
+        <div class="skill-desc">${isScalingSkill ? renderSkillRangeToLevelDesc(it.raw.desc, it.raw.tokens, pvSkillLv) : escHtml(it.raw.desc)}</div>
         ${growthHtml}
       </div>`;
     }
 
     function buildGapText() {
       const effHasBook = !!(h.hasBook || pvBook > 0);
-      const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+      const effHasWp = effHasBook;
       const gap = calcUpgradeGap(h, cx, pvBody, pvBook, effHasWp, effHasWp ? pvWp : 0, pvWupo);
       const parts = [];
       if (gap.bodyShards > 0) parts.push(`本体${gap.bodyShards}符`);
@@ -3626,7 +3649,7 @@
     function buildCodexHtml() {
       if (!cx) return '<div class="hint-text">暂未加载该武将图鉴数据。</div>';
       const effHasBook = !!(h.hasBook || pvBook > 0);
-      const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+      const effHasWp = effHasBook;
       const pa = calcPreviewAttrs(cx, pvBody, pvBook);
       const maxed = isHeroAllMaxed(true, pvBody, effHasBook, pvBook, effHasWp, effHasWp ? pvWp : 0);
 
@@ -3634,20 +3657,26 @@
       const bookIt = codexItems.find((it) => it.kind === 'book') || null;
       const wupoIt = codexItems.find((it) => it.kind === 'wupo') || null;
       const activeSkills = codexItems.filter((it) => it.kind === 'skill');
-      const extraBookSkills = codexItems.filter((it) => it.kind === 'bookSkill');
+      const displayExpandItems = codexItems.filter((it) => it.kind !== 'bookSkill');
 
       const wpCardHtml = weaponIt ? `
         <button type="button" class="ig-wp-card ${!effHasWp ? 'is-locked' : ''} ${(!expandAll && selectedItemKey === 'weapon') ? 'active' : ''}" data-citem="weapon" id="igWpCard">
           <span class="ig-wp-tag">专属</span>
           ${codexIconHtml(weaponIt.iconKey, 'ig-wp-ico')}
           ${!effHasWp ? '<span class="ig-wp-lock" id="igWpLock">🔒</span>' : ''}
-          <span class="ig-wp-lv" id="igWpLv">${effHasWp ? `+${pvWp}` : (!effHasBook ? '未开书' : '未开')}</span>
+          <span class="ig-wp-lv" id="igWpLv">${effHasWp ? `+${pvWp}` : '未开书'}</span>
           <span class="ig-wp-name">${escHtml(weaponIt.title)}</span>
         </button>` : `<div class="ig-wp-card is-locked"><span class="ig-wp-name">无专武</span></div>`;
 
+      const wupoBarHtml = wupoIt ? `
+        <button type="button" class="ig-wupo-bar ${pvWupo === 0 ? 'is-locked' : ''} ${(!expandAll && selectedItemKey === 'wupo') ? 'active' : ''}" data-citem="wupo" id="igWupoBar">
+          ${codexIconHtml('wupo_emblem', '')}
+          <span id="igWupoBarTxt">${pvWupo === 0 ? '武魄 未激' : `武魄 ${WUPO_LEVEL_LABELS[pvWupo]}`}</span>
+        </button>` : '';
+
       const rowBtns = [
         ...activeSkills.map((it) => {
-          const lvBadge = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 0 ? `1→${it.raw.levelMax}` : `${pvSkillLv}`);
+          const lvBadge = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`);
           return `<button type="button" class="ig-sk-btn ${(!expandAll && it.key === selectedItemKey) ? 'active' : ''}" data-citem="${it.key}" title="${escHtml(it.title)}">
             ${codexIconHtml(it.iconKey, '')}
             <span class="ig-sk-lv" data-cbadge="${it.key}">${lvBadge}</span>
@@ -3657,18 +3686,10 @@
           ${codexIconHtml(bookIt.iconKey, '')}
           <span class="ig-sk-lv" data-cbadge="${bookIt.key}">${effHasBook ? `${pvBook}★` : '未开'}</span>
         </button>`] : []),
-        ...extraBookSkills.map((it) => `<button type="button" class="ig-sk-btn is-book-circle ${!effHasBook ? 'is-locked' : ''} ${(!expandAll && it.key === selectedItemKey) ? 'active' : ''}" data-citem="${it.key}" title="${escHtml(it.title)}">
-          ${codexIconHtml(it.iconKey, '')}
-          <span class="ig-sk-lv" data-cbadge="${it.key}">兵书技</span>
-        </button>`),
-        ...(wupoIt ? [`<button type="button" class="ig-sk-btn is-wupo-btn ${pvWupo === 0 ? 'is-locked' : ''} ${(!expandAll && wupoIt.key === selectedItemKey) ? 'active' : ''}" data-citem="${wupoIt.key}" title="${escHtml(wupoIt.title)}">
-          ${codexIconHtml('wupo_emblem', '')}
-          <span class="ig-sk-lv" data-cbadge="${wupoIt.key}">${pvWupo === 0 ? '未激' : WUPO_LEVEL_LABELS[pvWupo]}</span>
-        </button>`] : []),
       ].join('');
 
       const panelHtml = expandAll
-        ? codexItems.map(buildSkillCardHtml).join('')
+        ? displayExpandItems.map(buildSkillCardHtml).join('')
         : (codexItems.find((x) => x.key === selectedItemKey) ? buildSkillCardHtml(codexItems.find((x) => x.key === selectedItemKey)) : '');
 
       return `
@@ -3705,8 +3726,22 @@
           </div>
         </div>
 
+        <div class="pv-box" style="margin-bottom:9px;">
+          <div class="slider-row"><span>本体</span><input type="range" id="pvBody" min="0" max="5" step="1" value="${pvBody}" /><strong id="pvBodyVal">${pvBody}红</strong></div>
+          <div class="slider-row"><span>兵书</span><input type="range" id="pvBook" min="0" max="5" step="1" value="${pvBook}" /><strong id="pvBookVal">${pvBook}星</strong></div>
+          <div class="slider-row"><span>专武</span><input type="range" id="pvWp" min="0" max="5" step="1" value="${effHasBook ? pvWp : 0}" ${effHasBook ? '' : 'disabled'} /><strong id="pvWpVal">${effHasBook ? `${pvWp}星` : '未开兵书'}</strong></div>
+          ${cx.wupo ? `<div class="slider-row"><span>武魄</span><input type="range" id="pvWupo" min="0" max="4" step="1" value="${pvWupo}" /><strong id="pvWupoVal">${WUPO_LEVEL_LABELS[pvWupo]}</strong></div>` : ''}
+          <div class="pv-gap-bar">
+            <span id="pvGapText">${buildGapText()}</span>
+            <button type="button" class="mini-btn" id="btnResetPreview">重置</button>
+          </div>
+        </div>
+
         <div class="ig-detail-mid">
-          ${wpCardHtml}
+          <div class="ig-mid-left">
+            ${wpCardHtml}
+            ${wupoBarHtml}
+          </div>
           <div class="ig-attr-rows">
             <div class="ig-attr-line ${pa.mainKey === 'force' ? 'is-main' : ''}"><span class="ig-attr-lbl">⚔ 武力</span><span class="ig-attr-val" id="pvForce">${pa.force.toFixed(1)}</span></div>
             <div class="ig-attr-line ${pa.mainKey === 'brain' ? 'is-main' : ''}"><span class="ig-attr-lbl">❖ 智力</span><span class="ig-attr-val" id="pvBrain">${pa.brain.toFixed(1)}</span></div>
@@ -3720,19 +3755,7 @@
           <button type="button" class="mini-btn" id="btnToggleExpandAll" style="flex-shrink:0;">${expandAll ? '收起' : '展开全部'}</button>
         </div>
 
-        <div id="codexSkillPanel" style="margin-bottom:8px;">${panelHtml}</div>
-
-        <div class="pv-box">
-          <div class="slider-row"><span>技能</span><input type="range" id="pvSkillLv" min="0" max="10" step="1" value="${pvSkillLv}" /><strong id="pvSkillLvVal">${pvSkillLv === 0 ? '1→10级' : `${pvSkillLv}级`}</strong></div>
-          <div class="slider-row"><span>本体</span><input type="range" id="pvBody" min="0" max="5" step="1" value="${pvBody}" /><strong id="pvBodyVal">${pvBody}红</strong></div>
-          <div class="slider-row"><span>兵书</span><input type="range" id="pvBook" min="0" max="5" step="1" value="${pvBook}" /><strong id="pvBookVal">${pvBook}星</strong></div>
-          <div class="slider-row"><span>专武</span><input type="range" id="pvWp" min="0" max="5" step="1" value="${effHasBook ? pvWp : 0}" ${effHasBook ? '' : 'disabled'} /><strong id="pvWpVal">${effHasBook ? `${pvWp}星` : '未开兵书'}</strong></div>
-          ${cx.wupo ? `<div class="slider-row"><span>武魄</span><input type="range" id="pvWupo" min="0" max="4" step="1" value="${pvWupo}" /><strong id="pvWupoVal">${WUPO_LEVEL_LABELS[pvWupo]}</strong></div>` : ''}
-          <div class="pv-gap-bar">
-            <span id="pvGapText">${buildGapText()}</span>
-            <button type="button" class="mini-btn" id="btnResetPreview">重置</button>
-          </div>
-        </div>
+        <div id="codexSkillPanel">${panelHtml}</div>
       `;
     }
 
@@ -3781,22 +3804,53 @@
       };
 
       if (cx) {
+        const bindInlineSkillSlider = () => {
+          const panel = body.querySelector('#codexSkillPanel');
+          if (!panel) return;
+          panel.querySelectorAll('[data-skslider]').forEach((inp) => {
+            inp.oninput = (e) => {
+              pvSkillLv = Number(e.target.value) || 1;
+              const lbl = pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}级`;
+              const lvEl = panel.querySelector('.sk-inline-lv');
+              if (lvEl) lvEl.textContent = lbl;
+              const badgeEl = panel.querySelector('.skill-head .badge');
+              if (badgeEl) {
+                const cur = codexItems.find((x) => x.key === selectedItemKey);
+                if (cur) badgeEl.textContent = `${cur.typeBadge} · ${lbl}`;
+              }
+              const cur = codexItems.find((x) => x.key === selectedItemKey);
+              const descEl = panel.querySelector('.skill-desc');
+              if (cur && descEl) {
+                descEl.innerHTML = renderSkillRangeToLevelDesc(cur.raw.desc, cur.raw.tokens, pvSkillLv);
+              }
+              body.querySelectorAll('[data-cbadge]').forEach((el) => {
+                const it = codexItems.find((x) => x.key === el.dataset.cbadge);
+                if (it && it.kind === 'skill') {
+                  el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`);
+                }
+              });
+            };
+          });
+        };
+
         const updateSkillPanel = () => {
           const panel = body.querySelector('#codexSkillPanel');
           if (!panel) return;
+          const displayExpandItems = codexItems.filter((it) => it.kind !== 'bookSkill');
           if (expandAll) {
-            panel.innerHTML = codexItems.map(buildSkillCardHtml).join('');
+            panel.innerHTML = displayExpandItems.map(buildSkillCardHtml).join('');
           } else {
             const cur = codexItems.find((x) => x.key === selectedItemKey);
             panel.innerHTML = cur ? buildSkillCardHtml(cur) : '';
           }
+          bindInlineSkillSlider();
           const effHasBook = !!(h.hasBook || pvBook > 0);
-          const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+          const effHasWp = effHasBook;
           const wpCardEl = body.querySelector('#igWpCard');
           if (wpCardEl) {
             wpCardEl.classList.toggle('is-locked', !effHasWp);
             const wpLvEl = body.querySelector('#igWpLv');
-            if (wpLvEl) wpLvEl.textContent = effHasWp ? `+${pvWp}` : (!effHasBook ? '未开书' : '未开');
+            if (wpLvEl) wpLvEl.textContent = effHasWp ? `+${pvWp}` : '未开书';
             const wpLockEl = body.querySelector('#igWpLock');
             if (!effHasWp && !wpLockEl) {
               const span = document.createElement('span');
@@ -3808,18 +3862,22 @@
               wpLockEl.remove();
             }
           }
+          const wupoBarEl = body.querySelector('#igWupoBar');
+          if (wupoBarEl) {
+            wupoBarEl.classList.toggle('is-locked', pvWupo === 0);
+            const wt = body.querySelector('#igWupoBarTxt');
+            if (wt) wt.textContent = pvWupo === 0 ? '武魄 未激' : `武魄 ${WUPO_LEVEL_LABELS[pvWupo]}`;
+          }
           body.querySelectorAll('[data-cbadge]').forEach((el) => {
             const it = codexItems.find((x) => x.key === el.dataset.cbadge);
             if (!it) return;
             if (it.kind === 'book') el.textContent = effHasBook ? `${pvBook}★` : '未开';
-            else if (it.kind === 'bookSkill') el.textContent = '兵书技';
-            else if (it.kind === 'wupo') el.textContent = pvWupo === 0 ? '未激' : WUPO_LEVEL_LABELS[pvWupo];
-            else el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 0 ? `1→${it.raw.levelMax}` : `${pvSkillLv}`);
+            else el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`);
           });
           body.querySelectorAll('.ig-sk-btn').forEach((btnEl) => {
             const it = codexItems.find((x) => x.key === btnEl.dataset.citem);
             if (!it) return;
-            const locked = ((it.kind === 'book' || it.kind === 'bookSkill') && !effHasBook) || (it.kind === 'wupo' && pvWupo === 0);
+            const locked = it.kind === 'book' && !effHasBook;
             btnEl.classList.toggle('is-locked', locked);
           });
         };
@@ -3827,7 +3885,7 @@
         const updatePreviewInPlace = () => {
           const effHasBook = !!(h.hasBook || pvBook > 0);
           if (!effHasBook) pvWp = 0;
-          const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+          const effHasWp = effHasBook;
           const wpSlider = body.querySelector('#pvWp');
           if (wpSlider) {
             wpSlider.disabled = !effHasBook;
@@ -3853,7 +3911,6 @@
           if (pvStars) pvStars.innerHTML = renderCardStarsHtml(pvBody);
           const setTxt = (id, v) => { const el = body.querySelector(id); if (el) el.textContent = v; };
           const setHtml = (id, v) => { const el = body.querySelector(id); if (el) el.innerHTML = v; };
-          setTxt('#pvSkillLvVal', pvSkillLv === 0 ? '1→10级' : `${pvSkillLv}级`);
           setTxt('#pvBodyVal', `${pvBody}红`);
           setTxt('#pvBookVal', `${pvBook}星`);
           setTxt('#pvWpVal', effHasBook ? `${pvWp}星` : '未开兵书');
@@ -3871,8 +3928,7 @@
           updateSkillPanel();
         };
 
-        const elSkillSlider = body.querySelector('#pvSkillLv');
-        if (elSkillSlider) elSkillSlider.oninput = (e) => { pvSkillLv = Number(e.target.value); updatePreviewInPlace(); };
+        bindInlineSkillSlider();
         body.querySelector('#pvBody').oninput = (e) => { pvBody = Number(e.target.value); updatePreviewInPlace(); };
         body.querySelector('#pvBook').oninput = (e) => { pvBook = Number(e.target.value); updatePreviewInPlace(); };
         body.querySelector('#pvWp').oninput = (e) => {
@@ -3886,12 +3942,11 @@
         const resetBtn = body.querySelector('#btnResetPreview');
         if (resetBtn) {
           resetBtn.onclick = () => {
-            pvSkillLv = 0;
+            pvSkillLv = 10;
             pvBody = h.owned ? Math.max(0, Math.min(5, Number(h.bodyStar) || 0)) : 0;
             pvBook = h.hasBook ? Math.max(0, Math.min(5, Number(h.bookStar) || 0)) : 0;
             pvWp = (h.hasBook && h.hasWeapon) ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : 0;
             pvWupo = cx.wupo ? Math.max(0, Math.min(4, Number(h.wupoLevel) || 0)) : 0;
-            if (elSkillSlider) elSkillSlider.value = '0';
             body.querySelector('#pvBody').value = String(pvBody);
             body.querySelector('#pvBook').value = String(pvBook);
             body.querySelector('#pvWp').value = String(pvWp);

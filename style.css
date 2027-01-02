@@ -1217,10 +1217,17 @@ html, body {
 
 .ig-detail-mid {
   display: grid;
-  grid-template-columns: 98px minmax(0, 1fr);
+  grid-template-columns: 102px minmax(0, 1fr);
   gap: 9px;
   align-items: stretch;
   margin-bottom: 10px;
+}
+
+.ig-mid-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
 }
 
 .ig-wp-card {
@@ -1228,76 +1235,132 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px 5px 5px;
+  justify-content: flex-end;
+  padding: 5px 4px;
   border-radius: 9px;
-  border: 1.5px solid rgba(191, 160, 84, 0.55);
-  background: radial-gradient(circle at 50% 35%, rgba(168, 132, 52, 0.35), rgba(32, 27, 16, 0.96) 78%);
+  border: 1.5px solid rgba(191, 160, 84, 0.58);
+  background: #1d1911;
   color: var(--text);
   cursor: pointer;
-  min-height: 122px;
+  flex: 1;
+  min-height: 118px;
   overflow: hidden;
-  transition: border-color 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
+  gap: 2px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ig-wp-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.08) 45%, rgba(10, 9, 6, 0.82) 100%);
+  pointer-events: none;
+  z-index: 1;
 }
 
 .ig-wp-card.active {
   border-color: #ffe07c;
-  box-shadow: 0 0 0 1.5px rgba(255, 224, 124, 0.5), 0 0 14px rgba(240, 194, 92, 0.25);
+  box-shadow: 0 0 0 1.5px rgba(255, 224, 124, 0.55), 0 0 14px rgba(240, 194, 92, 0.28);
 }
 
 .ig-wp-card.is-locked .ig-wp-ico {
-  opacity: 0.48;
-  filter: grayscale(0.5);
+  opacity: 0.45;
+  filter: grayscale(0.6);
 }
 
 .ig-wp-tag {
   position: absolute;
-  top: 2px;
+  top: 3px;
   right: 4px;
+  z-index: 2;
   font-size: 9px;
   font-weight: 800;
-  color: rgba(255, 224, 124, 0.85);
+  color: #ffe48f;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
   letter-spacing: 0.5px;
 }
 
 .ig-wp-ico {
-  width: 66px;
-  height: 66px;
-  object-fit: contain;
-  margin-top: 8px;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  margin: 0;
+  z-index: 0;
 }
 
 .ig-wp-lock {
   position: absolute;
-  top: 50%;
+  top: 46%;
   left: 50%;
-  transform: translate(-50%, -58%);
-  font-size: 18px;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  font-size: 20px;
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.9));
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.95));
   pointer-events: none;
 }
 
 .ig-wp-lv {
-  font-size: 10.5px;
+  position: relative;
+  z-index: 2;
+  font-size: 10px;
   font-weight: 800;
   padding: 0 7px;
   border-radius: 999px;
-  background: rgba(12, 14, 18, 0.72);
-  border: 1px solid rgba(191, 160, 84, 0.45);
+  background: rgba(12, 14, 18, 0.78);
+  border: 1px solid rgba(191, 160, 84, 0.55);
   color: #f3dc9a;
   font-variant-numeric: tabular-nums;
 }
 
 .ig-wp-name {
+  position: relative;
+  z-index: 2;
   width: 100%;
   text-align: center;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  color: #f6e3a8;
+  color: #f9e8b5;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.ig-wupo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 3px 5px;
+  border-radius: 7px;
+  border: 1px solid rgba(242, 109, 109, 0.5);
+  background: rgba(46, 18, 22, 0.88);
+  color: #ffd0d0;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ig-wupo-bar img {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ig-wupo-bar.active {
+  border-color: #ff8e8e;
+  box-shadow: 0 0 0 1px rgba(255, 142, 142, 0.5);
+}
+
+.ig-wupo-bar.is-locked {
+  opacity: 0.6;
+  filter: grayscale(0.45);
 }
 
 .ig-attr-rows {
@@ -1346,11 +1409,43 @@ html, body {
 .ig-skill-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  overflow-x: auto;
-  padding: 3px 2px;
+  padding: 4px 2px 6px;
   flex: 1;
   min-width: 0;
+}
+
+.skill-lv-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  background: rgba(14, 18, 26, 0.72);
+  border: 1px solid rgba(191, 160, 84, 0.22);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.skill-lv-slider-row input[type="range"] {
+  flex: 1;
+  accent-color: var(--gold);
+  margin: 0;
+}
+
+.skill-lv-slider-row .sk-inline-lv {
+  min-width: 48px;
+  text-align: right;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.book-extra-sub {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px dashed rgba(240, 194, 92, 0.35);
 }
 
 .ig-sk-btn {
