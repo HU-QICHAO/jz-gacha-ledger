@@ -1171,6 +1171,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 5px;
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
 }
 
 .ig-detail-star {
@@ -1191,14 +1192,20 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 5px 3px 6px;
+  height: 24px;
+  padding: 0 5px 0 6px;
   border-radius: 2px;
   font-size: 11px;
   font-weight: 700;
-  background: linear-gradient(90deg, #2e4273, #23335a);
-  border: 1px solid #4863a4;
-  color: #d4e4ff;
-  gap: 3px;
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  border: none;
+  color: #eef1f7;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  gap: 2px;
 }
 
 .ig-grade-left {
@@ -1208,11 +1215,12 @@ html, body {
   white-space: nowrap;
 }
 
-.ig-grade-svg {
-  width: 13px;
-  height: 13px;
+.ig-grade-ico {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  opacity: 0.92;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7));
 }
 
 .ig-tag-row {
@@ -1226,44 +1234,48 @@ html, body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 2px 11px;
+  min-width: 56px;
+  height: 21px;
+  padding: 0 10px;
   font-size: 11px;
   font-weight: 700;
-  color: #f4dc95;
-  background: linear-gradient(180deg, #5d4b2b, #3d311b);
-  border: 1px solid #9d8045;
-  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%);
-  letter-spacing: 0.5px;
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+  color: #f3dc97;
+  background-color: transparent;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  border: none;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  letter-spacing: 0.6px;
 }
 
 .ig-grade-pill.g-s {
-  background: linear-gradient(90deg, #8c6b2a, #715620);
-  border-color: #b48d40;
   color: #fff3d1;
 }
 
 .ig-grade-pill.g-a {
-  background: linear-gradient(90deg, #4b3d7a, #3c3163);
-  border-color: #6c59a8;
-  color: #e6ddff;
+  color: #ebe2ff;
 }
 
 .ig-grade-pill.g-b {
-  background: linear-gradient(90deg, #2e4273, #23335a);
-  border-color: #4863a4;
-  color: #d4e4ff;
+  color: #dce8ff;
+}
+
+.ig-grade-pill.g-c {
+  color: #d6f5e3;
 }
 
 .ig-grade-pill .ig-grade-letter {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: rgba(10, 12, 18, 0.45);
+  width: 16px;
+  height: 16px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-weight: 900;
-  font-size: 10.5px;
+  font-size: 11px;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #f5f2e8;
 }
 
 .ig-detail-mid {
@@ -1272,6 +1284,7 @@ html, body {
   gap: 8px;
   align-items: center;
   margin-bottom: 10px;
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
 }
 
 .ig-mid-left {
@@ -1367,17 +1380,19 @@ html, body {
   left: 50%;
   z-index: 2;
   transform: translate(-50%, -50%);
-  width: 26px;
-  height: 20px;
+  width: 34px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
-  background: rgba(215, 220, 228, 0.9);
-  color: #20242c;
-  font-size: 12px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
   pointer-events: none;
+}
+
+.ig-wp-lock-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.75));
 }
 
 .ig-wp-hex {
@@ -1554,7 +1569,7 @@ html, body {
   transition: transform 0.12s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.ig-sk-btn img {
+.ig-sk-btn > img.ig-sk-ico {
   width: 100%;
   height: 100%;
   border-radius: 1px;
@@ -1570,7 +1585,7 @@ html, body {
   box-shadow: none;
 }
 
-.ig-sk-btn.is-book-circle .ig-book-img {
+.ig-sk-btn.is-book-circle > img.ig-book-img {
   position: absolute;
   inset: 5px;
   width: calc(100% - 10px);
@@ -1592,9 +1607,9 @@ html, body {
 .ig-book-star-wrap {
   position: absolute;
   left: 50%;
-  bottom: -4px;
+  bottom: -5px;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1603,10 +1618,12 @@ html, body {
   pointer-events: none;
 }
 
-.ig-book-star-img {
-  width: 12px;
-  height: 12px;
-  margin: 0 -1px;
+.ig-sk-btn .ig-book-star-img {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  display: inline-block;
+  margin: 0 -1.5px;
   object-fit: contain;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.95));
 }

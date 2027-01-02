@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.1.1';
+  const APP_VERSION = '2.1.2';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -3645,16 +3645,13 @@
 
     function buildGradePillsHtml(gradeText) {
       const str = String(gradeText || '');
-      const iconSvg = {
-        '盾': '<svg class="ig-grade-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V5l-8-3z"/></svg>',
-        '弓': '<svg class="ig-grade-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 19L19 5M19 5c-2.5 7.5-7 12-14 14M19 5H13M19 5v6"/></svg>',
-        '骑': '<svg class="ig-grade-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 7l-3-3-4 1-3 3-2 4 3 1-2 6h3l2-4 2 4h3l-1-6 3-3-1-3zm-5 1a1 1 0 110 2 1 1 0 010-2z"/></svg>',
-      };
+      const iconMap = { '盾': 'soldier_dun', '弓': 'soldier_gong', '骑': 'soldier_qi' };
       const parts = [];
       for (const name of ['盾', '弓', '骑']) {
         const m = str.match(new RegExp(name + '([SABC])'));
         const g = m ? m[1] : 'C';
-        parts.push(`<div class="ig-grade-pill g-${g.toLowerCase()}"><span class="ig-grade-left">${iconSvg[name]}<span>${name}兵</span></span><span class="ig-grade-letter">${g}</span></div>`);
+        const bgUrl = getCardUiSrc(`syx_${g.toLowerCase()}`);
+        parts.push(`<div class="ig-grade-pill g-${g.toLowerCase()}" style="background-image:url('${bgUrl}')"><span class="ig-grade-left"><img class="ig-grade-ico" src="${getCardUiSrc(iconMap[name])}" alt="" /><span>${name}兵</span></span><span class="ig-grade-letter">${g}</span></div>`);
       }
       return parts.join('');
     }
@@ -3691,7 +3688,7 @@
         <button type="button" class="ig-wp-card ${!effHasWp ? 'is-locked' : ''} ${(!expandAll && selectedItemKey === 'weapon') ? 'active' : ''}" data-citem="weapon" id="igWpCard">
           <span class="ig-wp-tag">专属</span>
           <img class="ig-wp-ico" src="${wpFullSrc}" alt="${escHtml(weaponIt.title)}" onerror="this.onerror=null;this.src='${wpFallbackSrc}'" />
-          ${!effHasWp ? '<span class="ig-wp-lock" id="igWpLock">🔒</span>' : ''}
+          ${!effHasWp ? `<span class="ig-wp-lock" id="igWpLock"><img class="ig-wp-lock-img" src="${getCardUiSrc('wp_lock')}" alt="未解锁" /></span>` : ''}
           <span class="ig-wp-stars" id="igWpStars">${renderWpStars(effHasWp, pvWp)}</span>
           <span class="ig-wp-hex" id="igWpLv">${effHasWp ? `+${pvWp}` : '未开书'}</span>
           <span class="ig-wp-name">${escHtml(weaponIt.title)}</span>
@@ -3717,7 +3714,7 @@
         ...activeSkills.map((it) => {
           const lvBadge = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
           return `<button type="button" class="ig-sk-btn ${(!expandAll && it.key === selectedItemKey) ? 'active' : ''}" data-citem="${it.key}" title="${escHtml(it.title)}">
-            ${codexIconHtml(it.iconKey, '')}
+            ${codexIconHtml(it.iconKey, 'ig-sk-ico')}
             <span class="ig-sk-lv" data-cbadge="${it.key}">${lvBadge}</span>
           </button>`;
         }),
@@ -3728,8 +3725,9 @@
         </button>`] : []),
       ].join('');
 
+      const tagBgUrl = getCardUiSrc('tag_pill_bg');
       const tagsHtml = Array.isArray(cx.tags) && cx.tags.length
-        ? `<div class="ig-tag-row">${cx.tags.map((tg) => `<span class="ig-tag-pill">${escHtml(tg)}</span>`).join('')}</div>`
+        ? `<div class="ig-tag-row">${cx.tags.map((tg) => `<span class="ig-tag-pill" style="background-image:url('${tagBgUrl}')">${escHtml(tg)}</span>`).join('')}</div>`
         : '';
 
       const gr = cx.growth || {};
@@ -3909,7 +3907,7 @@
               const span = document.createElement('span');
               span.className = 'ig-wp-lock';
               span.id = 'igWpLock';
-              span.textContent = '🔒';
+              span.innerHTML = `<img class="ig-wp-lock-img" src="${getCardUiSrc('wp_lock')}" alt="未解锁" />`;
               wpCardEl.appendChild(span);
             } else if (effHasWp && wpLockEl) {
               wpLockEl.remove();
