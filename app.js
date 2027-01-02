@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.8.3';
+  const APP_VERSION = '1.8.4';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -597,7 +597,7 @@
           main: { emperorPity: 0, corePity: 0, lastEmperor: null, lastCore: null },
           directed: { pity: 0, target: '未设置' },
           wish: { pity: null, target: '未设置' },
-          zhulu: { draws: 0, claimed200: false, claimed300: false, note: '逐鹿300抽' },
+          zhulu: { draws: 0, claimed200: false, claimed300: false, claimed500: false, note: '逐鹿300/500抽' },
         },
         goldContract: 0,
         goldIncludedOnAsOfDate: false,
@@ -761,6 +761,7 @@
     }
 
     const pools = snap.pools;
+    if (pools.zhulu && pools.zhulu.claimed500 === undefined) pools.zhulu.claimed500 = false;
     const dailyDraws = snap.dailyDraws || {};
     let gold = snap.goldContract || 0;
     const boxes = snap.boxes || { universalCore: 0, exclusiveBook: {} };
@@ -944,6 +945,10 @@
         }
         if (ev.milestone === 300 && !pools.zhulu.claimed300 && pools.zhulu.draws >= 300) {
           pools.zhulu.claimed300 = true;
+          if (ev.addUniversalBox) boxes.universalCore = (boxes.universalCore || 0) + 1;
+        }
+        if (ev.milestone === 500 && !pools.zhulu.claimed500 && pools.zhulu.draws >= 500) {
+          pools.zhulu.claimed500 = true;
           if (ev.addUniversalBox) boxes.universalCore = (boxes.universalCore || 0) + 1;
         }
       } else if (ev.type === 'hero_calibrate') {
@@ -2122,34 +2127,47 @@
     } else {
       dropRow.classList.remove('cols-3');
       const zd = s.pools.zhulu.draws;
-      const pct = Math.min(100, (zd / ZHULU_REF) * 100);
+      const c300 = !!s.pools.zhulu.claimed300;
+      const c500 = !!s.pools.zhulu.claimed500;
+      const pct = Math.min(100, (zd / 500) * 100);
       poolEl.innerHTML = `
         <div class="pity-grid">
           <div class="pity-card single zhulu">
-            <div class="pity-label">S10 逐鹿英豪卡池（300抽重置）</div>
+            <div class="pity-label">S10 逐鹿英豪卡池（300 / 500抽节点）</div>
             <div class="pity-value">${zd}</div>
-            <div class="pity-meta">300抽通用兵书10卷 ${s.pools.zhulu.claimed300 ? '✅已领' : '⏳未领'}</div>
+            <div class="pity-meta">300抽 ${c300 ? '✅已领' : '⏳未领'} · 500抽 ${c500 ? '✅已领' : '⏳未领'}</div>
             <div class="progress-track"><div class="progress-fill fill-green" style="width:${pct}%"></div></div>
           </div>
         </div>`;
       dropRow.innerHTML = `
         <button class="drop-btn drop-btn-green" id="btnZhuluDrop">逐鹿出货</button>
-        <button class="drop-btn drop-btn-emp" id="btnZhuluClaim">${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽节点'}</button>`;
+        <button class="drop-btn drop-btn-emp" id="btnZhuluClaim">${(c300 && c500) ? '300/500抽已领' : (c300 ? '领500抽节点' : '领300/500抽')}</button>`;
       document.getElementById('btnZhuluDrop').onclick = () => openDropModal('zhulu', 'all');
       document.getElementById('btnZhuluClaim').onclick = () => {
         const zdNow = s.pools.zhulu.draws;
-        const can300 = zdNow >= 300 && !s.pools.zhulu.claimed300;
-        openModal('领取逐鹿300抽节点', `
-          <div class="hint-text" style="margin-bottom:10px;">当前逐鹿累计 <strong>${zdNow}</strong> 抽（需满 300 抽才可领取）。</div>
-          <button class="btn btn-primary btn-full" id="mClaim300" ${can300 ? '' : 'disabled'}>${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽(+1通用书)'}</button>
+        const can300 = zdNow >= 300 && !c300;
+        const can500 = zdNow >= 500 && !c500;
+        openModal('领取逐鹿累计抽数节点', `
+          <div class="hint-text" style="margin-bottom:10px;">当前逐鹿累计 <strong>${zdNow}</strong> 抽（300抽 / 500抽节点分别领取）。</div>
+          <button class="btn btn-primary btn-full" id="mClaim300" style="margin-bottom:8px;" ${can300 ? '' : 'disabled'}>${c300 ? '300抽已领' : '领300抽(+1通用书)'}</button>
+          <label class="kh-calc-chk" style="margin-bottom:6px;"><input type="checkbox" id="mClaim500Box" checked /><span>500抽同时计入 +1 通用核心自选</span></label>
+          <button class="btn btn-primary btn-full" id="mClaim500" ${can500 ? '' : 'disabled'}>${c500 ? '500抽已领' : '领500抽奖励'}</button>
         `, (body) => {
           body.querySelector('#mClaim300').onclick = () => { if (!can300) return; commitEvent({ type: 'zhulu_claim', milestone: 300, addUniversalBox: true }); closeModal(); showToast('通用核心自选 +1（可直接点周瑜）'); };
+          body.querySelector('#mClaim500').onclick = () => {
+            if (!can500) return;
+            const addBox = !!body.querySelector('#mClaim500Box').checked;
+            commitEvent({ type: 'zhulu_claim', milestone: 500, addUniversalBox: addBox });
+            closeModal();
+            showToast(addBox ? '逐鹿500抽已领（通用核心自选 +1）' : '逐鹿500抽已领');
+          };
         });
       };
     }
 
-    // Stats card + today's 00:00 / 12:00 auto-draw slot toggles
-    const slotPillsHtml = (s.todayAutoSlots || []).map((sl) => {
+    // Stats card + today's 00:00 / 12:00 auto-draw slot toggles (main pool ONLY)
+    const showAutoDrawStrip = activePool === 'main';
+    const slotPillsHtml = showAutoDrawStrip ? (s.todayAutoSlots || []).map((sl) => {
       if (!sl.afterBase) {
         return `<button type="button" class="slot-pill" disabled>${sl.label}(基线)</button>`;
       }
@@ -2158,17 +2176,18 @@
       }
       const isOn = sl.status === 'auto' || sl.status === 'confirmed';
       return `<button type="button" class="slot-pill ${isOn ? 'on' : 'off'}" data-autoslot="${sl.key}" data-slotlabel="${sl.label}">${isOn ? `${sl.label}+2` : `${sl.label}已退(0)`}</button>`;
-    }).join('');
+    }).join('') : '';
     document.getElementById('drawStatsCard').innerHTML = `
       <div class="stats-top">
         <div>今日 <strong>${s.todayDraws}</strong> 抽</div>
         <div>近7天 <strong>${s.last7Sum}</strong> 抽</div>
         <div>日均 <strong>${s.avg7.toFixed(1)}</strong></div>
       </div>
+      ${showAutoDrawStrip ? `
       <div class="auto-draw-strip">
         <span>0点/12点各+2抽</span>
         <div class="auto-draw-pills">${slotPillsHtml}</div>
-      </div>`;
+      </div>` : ''}`;
     document.querySelectorAll('#drawStatsCard [data-autoslot]').forEach((btn) => {
       btn.onclick = () => {
         const key = btn.dataset.autoslot;
