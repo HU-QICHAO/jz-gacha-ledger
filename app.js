@@ -4,7 +4,8 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.6.4';
+  const APP_VERSION = '1.7.0';
+  const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -52,6 +53,72 @@
       wupoLevel: 0,
       note: 'S10逐鹿英豪新核心（盾A/弓B/骑S）',
     },
+  ];
+
+  // S10/S11 开荒全流程清单（融合用户双队打地节奏表 + ResourceGround.lua + S10 DP最优建筑顺序）
+  const KAIHUANG_STAGES = [
+    { id: 's1', title: '阶段一 · 1~5本（1~7级）' },
+    { id: 's2', title: '阶段二 · 6~8本（7~22级）' },
+    { id: 's3', title: '阶段三 · 8~10本（22~36级）' },
+    { id: 's4', title: '阶段四 · 10~12本（36~40级）' },
+    { id: 's5', title: '阶段五 · 13~15本（40~42级）' },
+    { id: 's6', title: '阶段六 · 16~18本（冲满收尾）' },
+  ];
+
+  const KAIHUANG_STEPS = [
+    // 阶段一：1~5本 (1~7级)
+    { id: 'kh_01', stage: 's1', cat: 'land', lv: '1级', title: '打3块内城1级地 → 升3级', detail: '落地先用诸葛姜维庞统/马超典韦曹操打满3块内城1级地（每块经验100），打完升至3级。' },
+    { id: 'kh_02', stage: 's1', cat: 'build', lv: '1~4本', title: '1~4本零冗余纯主线建筑', detail: '木工坊1→木料仓1→校场1→2本；募兵1→磨坊1→粮仓1→3本；校场2→募兵3→磨坊3→木工坊3→4本→校场4开双队（繁荣度53/76/119k精确踩线，严禁提前乱升其他建筑）。' },
+    { id: 'kh_03', stage: 's1', cat: 'land', lv: '3级', title: '打外城4级地（找盾/弓）', detail: '双队就位，优先挑外城4级盾/弓守军开荒（单块经验800，战损更低）。天赋点出：伐异 · 埋伏 · 兵势 · 守卫。' },
+    { id: 'kh_04', stage: 's1', cat: 'sweep', lv: '3→7级', title: '扫荡外城4级地冲7级', detail: '连续扫荡外城4级地（6级前经验无衰减）拉升两队等级至7级；同期补齐第4章「2队带兵2000」。' },
+    { id: 'kh_05', stage: 's1', cat: 'build', lv: '5本', title: '升5本与三兵营4级', detail: '四方馆1→盾4/弓4/骑4（繁荣度恰好226/226k）→升5本→补建布告1。' },
+    { id: 'kh_06', stage: 's1', cat: 'land', lv: '7级', title: '打内城5级地（13级前专打盾/弓）', detail: '7级后转战内城5级盾/弓地（单块经验1200，产2100/h），稳步扩张内城地盘。' },
+    { id: 'kh_07', stage: 's1', cat: 'tuntian', lv: '5级地', title: '首次屯田节点（补5~6本纯木缺口）', detailPaid: '【已购令】在内城5级林场屯1~2次木，快速补齐5→6本纯木缺口，不囤石/铜。', detailFree: '【免费令】仅在第5章任务时用1次免费令屯4~5级木，其余令全部攒着留给6~7级破石期。' },
+
+    // 阶段二：6~8本 (7~22级)
+    { id: 'kh_08', stage: 's2', cat: 'build', lv: '5→6本', title: '纯木补繁荣冲6本（280k）', detail: '募兵5→校场5→A营(弓)5→木料仓5/粮仓5→磨坊4/木工坊4/城防4（实达284/280k），升6本。' },
+    { id: 'kh_09', stage: 's2', cat: 'build', lv: '6本', title: '6本秒建石作坊1+石料库1+研学馆1', detail: '研学馆1仅耗6.2万资源白拿54k繁荣，立即点出「科技总级≥2」并保持科技队列不断。' },
+    { id: 'kh_10', stage: 's2', cat: 'sweep', lv: '7→11级', title: '扫荡内城5级地冲11级', detail: '扫荡内城5级地（8级前满经验，11级仍高效率），顺手把两队带兵与技能拉起来。' },
+    { id: 'kh_11', stage: 's2', cat: 'land', lv: '11级', title: '打内城6级地', detail: '11级开内城6级盾/弓地（单块经验1600，产2700/h），优先开石场与林场。' },
+    { id: 'kh_12', stage: 's2', cat: 'build', lv: '6→7本', title: '补繁荣冲7本并秒升校场7', detail: '石料库5→石作坊4→B/C营5（377.5/376k）→升7本→秒升校场7解锁第3将满编。' },
+    { id: 'kh_13', stage: 's2', cat: 'sweep', lv: '11→15级', title: '扫荡内城6级地冲15级', detail: '三将成型后扫荡内城6级地冲15级（经验无大幅衰减），战损控制更稳。' },
+    { id: 'kh_14', stage: 's2', cat: 'land', lv: '15级', title: '打内城7级地', detail: '15级开内城7级盾/弓地（单块经验2300，产3300/h），同时清理第7章破贼平寇。' },
+    { id: 'kh_15', stage: 's2', cat: 'tuntian', lv: '6~7级地', title: '破石期屯田（双资源均衡）', detailPaid: '【已购令】重点屯6~7级石场+林场（石:木 ≈ 1:1），为7→8本双耗与军事府铺垫。', detailFree: '【免费令】仅在令快满溢时屯6~7级石场，尽量省到外城8~10级地再大额转化。' },
+    { id: 'kh_16', stage: 's2', cat: 'build', lv: '7→8本', title: '冲8本并秒建民居1+钱庄1+军事府4', detail: '募兵7/双仓7/粮仓7→A&B营7/C营6→双工坊6/磨坊6/城防6（480.5/475k）→8本→落地立刻建民居1+钱庄1+军事府1→4（+1800带兵）。' },
+    { id: 'kh_17', stage: 's2', cat: 'sweep', lv: '15→22级', title: '扫荡内城7级地冲22级', detail: '借助8本+军事府4带兵优势扫荡7级地（经验2300，14级后略有衰减但仍优于硬拼8级地），攒齐22级与第8章「2队8500兵」。' },
+
+    // 阶段三：8~10本 (22~36级)
+    { id: 'kh_18', stage: 's3', cat: 'land', lv: '22级', title: '打外城8级地（8本+4级军事府）', detail: '门槛达成后转外城8级盾/弓地（经验3500，产3900/h），优先抢占外城高产石/木。' },
+    { id: 'kh_19', stage: 's3', cat: 'sweep', lv: '22→27级', title: '扫荡外城8级地冲27级', detail: '稳刷外城8级地至27级（24级后经验缓慢衰减，但战损远低于越级开9）。' },
+    { id: 'kh_20', stage: 's3', cat: 'land', lv: '27级', title: '打外城9级地', detail: '27级开外城9级盾/弓地（经验4700，产4200/h），同时清理第9章破贼第5章。' },
+    { id: 'kh_21', stage: 's3', cat: 'tech', lv: '9章', title: '科技暗线：第9章科技总级 ≥ 20', detail: '研学馆不断档点基础兵种/资源科技，务必在第9章前达到总等级20（第11章要求30）。' },
+    { id: 'kh_22', stage: 's3', cat: 'build', lv: '8→9本', title: '冲9本并秒升军事府7+研学馆2+弓营9', detail: '民居/钱庄7→募兵8/双仓8/双工坊8/粮仓8→A营8/C营7/磨坊7/城防7（590.5/590k）→9本→军事府7+研学馆2+弓兵营9（二阶弓）。' },
+    { id: 'kh_23', stage: 's3', cat: 'land', lv: '31级', title: '打外城10级地（二阶弓+草丛埋伏）', detail: '必备：二阶弓 + 找草丛吃「埋伏」天赋 + 姜维武力≥181；单块经验5900、产4500/h。' },
+    { id: 'kh_24', stage: 's3', cat: 'build', lv: '9→10本', title: '升骑营9（二阶骑弓）+募兵9冲10本', detail: '二阶双主力（弓9+骑9）+军事府7+研学馆2+募兵9，繁荣度744.5/740k直冲10本。' },
+    { id: 'kh_25', stage: 's3', cat: 'sweep', lv: '31→36级', title: '扫荡外城10级地冲36级', detail: '依托二阶弓骑低损扫荡外城10级地至36级（同时达成第10章2队10000兵与第11章科技30）。' },
+    { id: 'kh_26', stage: 's3', cat: 'tuntian', lv: '10~11级', title: '中期屯田（主石辅木，禁屯铜）', detailPaid: '【已购令】拉满屯10~11级石场为主+林场，战损高时补1~2次粮，不屯铜矿。', detailFree: '【免费令】全部砸在10~11级（或当前最高级）石/木短板地，严禁浪费在粮或铜上。' },
+
+    // 阶段四：10~12本 (36~40级)
+    { id: 'kh_27', stage: 's4', cat: 'build', lv: '10本', title: '10本秒升校场10（3队）+军事府9', detail: '解锁第3队（工具/铺路队）+军事府9（+4050带兵），随即补繁荣冲11本（募兵10/双工坊9/双仓9/粮建9/C营9/城防9/民居9/钱庄8，921/910k）。' },
+    { id: 'kh_28', stage: 's4', cat: 'land', lv: '36级', title: '打内城11级地（≥7级军事府）', detail: '二阶骑弓 + ≥7级军事府 + 姜维武力≥181；单块经验8200、产4800/h。' },
+    { id: 'kh_29', stage: 's4', cat: 'tech', lv: '11本', title: '二阶科技拉满 + 军事府11预警', detail: '第13章要求「2队带兵16000」，从10本升11本军事府仅多+900兵，须靠二阶兵营/武将等级同步补足。' },
+    { id: 'kh_30', stage: 's4', cat: 'sweep', lv: '36→38级', title: '扫荡内城11级地冲38级', detail: '扫荡内城11级地将两主力拉至38级，确保进12级地不翻车。' },
+    { id: 'kh_31', stage: 's4', cat: 'land', lv: '38级', title: '打内城12级地（9~11级军事府）', detail: '必备：9~11级军事府 + 二阶科技拉满 + 姜维武力≥191；单块经验10500、产5100/h。' },
+    { id: 'kh_32', stage: 's4', cat: 'build', lv: '11→12本', title: '冲12本并秒升军事府12+研学3+双营12', detail: '先补募兵11/双工坊11/双仓11/粮建11/A营11/B&C营10/城防10/民居钱庄10（1108/1100k）冲12本；落地立刻军事府12+研学3+三阶虎豹骑/三阶弓（直接达13本门槛1316/1310k！）。' },
+
+    // 阶段五：13~15本 (40~42级)
+    { id: 'kh_33', stage: 's5', cat: 'sweep', lv: '38→40级', title: '三阶科技拉满 + 扫荡12级地冲40级', detail: '点满三阶兵种核心科技，扫荡内城12级地至40级，为打13级地与转阵做准备。' },
+    { id: 'kh_34', stage: 's5', cat: 'land', lv: '40级', title: '打内城13级地（三阶虎豹骑/弓）', detail: '必备：三阶虎豹骑/弓 + 三阶科技拉满 + 姜维武力≥201；13级地后可按需转「贾诩/司马懿」打盾盾。' },
+    { id: 'kh_35', stage: 's5', cat: 'build', lv: '13本', title: '13本秒升军事府13+校场13（4队）', detail: '零额外成本提前开4队主力框架，再补募兵13/双工坊13/双仓13/粮建12（1543/1540k）冲14本（第14章科技≥50）。' },
+    { id: 'kh_36', stage: 's5', cat: 'land', lv: '41级', title: '打内城14级地（≥12级军事府）', detail: '必备：≥12级军事府 + 姜维武力≥208；单块经验15200、产5700/h。' },
+    { id: 'kh_37', stage: 's5', cat: 'sweep', lv: '41→42级', title: '扫荡内城14级地冲42级 → 开15级地', detail: '稳刷14级地升到42级即可尝试开启内城/外城15级地（单块经验17600）。' },
+    { id: 'kh_38', stage: 's5', cat: 'build', lv: '14→15本', title: '冲15本并秒升军事府15+研学4+双营15', detail: '先补军事府14/募兵14/双工坊14/双仓14/粮建14/三营13/城防13/钱庄13/民居11（1801/1800k）冲15本；落地军事府15+研学4+双主力四阶兵（直接达16本门槛2111/2090k！）。' },
+
+    // 阶段六：16~18本 (冲满收尾)
+    { id: 'kh_39', stage: 's6', cat: 'tuntian', lv: '12~14级', title: '后期屯田（提前备研学5石料）', detailPaid: '【已购令】全屯12~14级资源地，按「石55% : 木45%」分配，提前攒够18本800万木石与研学馆5所需的460万石料。', detailFree: '【免费令】全屯当前最高级石/木短板地；木多石少优先升募兵/石坊/石库/校场，石多木少优先升木坊/木仓/研学/城防动态平衡。' },
+    { id: 'kh_40', stage: 's6', cat: 'build', lv: '16→17本', title: '补繁荣冲17本（2410k）', detail: '军事府16→募兵16/双工坊16/双仓16/粮建16→C营15/城防15→民居钱庄15/校场14（实达2438/2410k，第17章科技≥70）。' },
+    { id: 'kh_41', stage: 's6', cat: 'build', lv: '17→18本', title: '精确卡线2760k冲18本', detail: '军事府17→双工坊17/木料仓17→双主力兵营17/C营16→校场15（恰好2760/2760k，双仓≥14级防卡800万木石）。' },
+    { id: 'kh_42', stage: 's6', cat: 'build', lv: '18本收尾', title: 'A营18 → 研学5(科技100) → 军事府18', detail: '18本落地先升第一主力兵营18（5阶）与研学馆5（冲第20章科技总级100与2队24000兵），按需再补军事府18、第二主力兵营18与校场17（5队）。' },
   ];
 
   /* ================= Utilities (Beijing UTC+8) ================= */
@@ -1065,6 +1132,8 @@
     renderCardSlotsHtml,
     renderCardStarsHtml,
     renderInGameCardClipHtml,
+    KAIHUANG_STAGES,
+    KAIHUANG_STEPS,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = CoreAPI;
@@ -1079,7 +1148,10 @@
   let syncInFlight = false;
   let syncRequeueMode = null;
   let activeHeroModalName = null;
-  let dirtyTabs = { draw: true, heroes: true, history: true, settings: true };
+  let dirtyTabs = { draw: true, heroes: true, guide: true, history: true, settings: true };
+  let kaihuangState = null;
+  let guideFilterCat = 'ALL';
+  let guideTeamExpanded = false;
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
   let activePool = uiPref.pool || 'main';
@@ -1576,6 +1648,7 @@
   function renderActiveTab() {
     if (activeTab === 'draw') { renderDrawTab(); dirtyTabs.draw = false; }
     else if (activeTab === 'heroes') { renderHeroesTab(); dirtyTabs.heroes = false; }
+    else if (activeTab === 'guide') { renderGuideTab(); dirtyTabs.guide = false; }
     else if (activeTab === 'history') { renderHistoryTab(); dirtyTabs.history = false; }
     else if (activeTab === 'settings') { renderSettingsTab(); dirtyTabs.settings = false; }
   }
@@ -1603,7 +1676,7 @@
     document.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.tab === activeTab));
     document.getElementById('drawDock').classList.toggle('hidden', activeTab !== 'draw');
 
-    dirtyTabs = { draw: true, heroes: true, history: true, settings: true };
+    dirtyTabs = { draw: true, heroes: true, guide: true, history: true, settings: true };
     renderActiveTab();
     updateSyncIndicator();
   }
@@ -3021,6 +3094,306 @@
 
     activeHeroModalName = h.name;
     openModal(`武将详情：${h.name}`, '', renderDetail);
+  }
+
+  /* ================= v1.7.0 开荒清单页 ================= */
+  function defaultKaihuangState() {
+    return {
+      boughtOrder: true,
+      checked: {},
+      deleted: {},
+      undoStack: [],
+    };
+  }
+
+  function loadKaihuangState() {
+    if (kaihuangState) return kaihuangState;
+    try {
+      const raw = localStorage.getItem(KAIHUANG_STORAGE_KEY);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          kaihuangState = {
+            boughtOrder: p.boughtOrder !== false,
+            checked: p.checked && typeof p.checked === 'object' ? p.checked : {},
+            deleted: p.deleted && typeof p.deleted === 'object' ? p.deleted : {},
+            undoStack: Array.isArray(p.undoStack) ? p.undoStack.slice(-40) : [],
+          };
+          return kaihuangState;
+        }
+      }
+    } catch {}
+    kaihuangState = defaultKaihuangState();
+    return kaihuangState;
+  }
+
+  function saveKaihuangState() {
+    try {
+      localStorage.setItem(KAIHUANG_STORAGE_KEY, JSON.stringify(loadKaihuangState()));
+    } catch {}
+  }
+
+  function khToggleCheck(id) {
+    const ks = loadKaihuangState();
+    const prev = !!ks.checked[id];
+    const next = !prev;
+    if (next) ks.checked[id] = true;
+    else delete ks.checked[id];
+    ks.undoStack.push({ action: next ? 'check' : 'uncheck', id, prev });
+    if (ks.undoStack.length > 40) ks.undoStack.shift();
+    saveKaihuangState();
+    renderGuideTab();
+  }
+
+  function khDeleteItem(id) {
+    const ks = loadKaihuangState();
+    if (ks.deleted[id]) return;
+    const prevChecked = !!ks.checked[id];
+    ks.deleted[id] = true;
+    ks.undoStack.push({ action: 'delete', id, prevChecked });
+    if (ks.undoStack.length > 40) ks.undoStack.shift();
+    saveKaihuangState();
+    renderGuideTab();
+    showToast('已删去该条，可点顶部「撤销」恢复');
+  }
+
+  function khUndo() {
+    const ks = loadKaihuangState();
+    const last = ks.undoStack.pop();
+    if (!last) return;
+    if (last.action === 'delete') {
+      delete ks.deleted[last.id];
+      if (last.prevChecked) ks.checked[last.id] = true;
+      else delete ks.checked[last.id];
+      showToast('已恢复删去的条目');
+    } else if (last.action === 'check' || last.action === 'uncheck') {
+      if (last.prev) ks.checked[last.id] = true;
+      else delete ks.checked[last.id];
+      showToast(last.prev ? '已撤销取消打勾' : '已撤销打勾');
+    }
+    saveKaihuangState();
+    renderGuideTab();
+  }
+
+  function bindSwipeDelete(wrapEl, fgEl, itemId) {
+    let startX = null;
+    let startY = null;
+    let curDx = 0;
+    let isHorizontal = false;
+    let moved = false;
+
+    const resetPos = () => {
+      fgEl.classList.remove('is-dragging');
+      fgEl.style.transform = 'translateX(0px)';
+    };
+
+    const onStart = (x, y) => {
+      startX = x;
+      startY = y;
+      curDx = 0;
+      isHorizontal = false;
+      moved = false;
+      fgEl.classList.add('is-dragging');
+    };
+
+    const onMove = (x, y, ev) => {
+      if (startX == null) return;
+      const dx = x - startX;
+      const dy = y - startY;
+      if (!isHorizontal) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+          startX = null;
+          resetPos();
+          return;
+        }
+        if (dx > 8 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          isHorizontal = true;
+        } else if (dx < -8) {
+          startX = null;
+          resetPos();
+          return;
+        }
+      }
+      if (isHorizontal) {
+        moved = true;
+        curDx = Math.max(0, Math.min(220, dx));
+        fgEl.style.transform = `translateX(${curDx}px)`;
+        if (ev && ev.cancelable) ev.preventDefault();
+      }
+    };
+
+    const onEnd = () => {
+      if (startX == null) return;
+      const finalDx = curDx;
+      startX = null;
+      if (isHorizontal && finalDx >= 76) {
+        fgEl.classList.remove('is-dragging');
+        fgEl.style.transform = 'translateX(105%)';
+        wrapEl.style.maxHeight = `${wrapEl.offsetHeight || 96}px`;
+        requestAnimationFrame(() => wrapEl.classList.add('is-removing'));
+        setTimeout(() => khDeleteItem(itemId), 190);
+      } else {
+        resetPos();
+      }
+    };
+
+    // Touch events (mobile)
+    fgEl.addEventListener('touchstart', (e) => {
+      if (!e.touches || !e.touches[0]) return;
+      onStart(e.touches[0].clientX, e.touches[0].clientY);
+    }, { passive: true });
+    fgEl.addEventListener('touchmove', (e) => {
+      if (!e.touches || !e.touches[0]) return;
+      onMove(e.touches[0].clientX, e.touches[0].clientY, e);
+    }, { passive: false });
+    fgEl.addEventListener('touchend', onEnd);
+    fgEl.addEventListener('touchcancel', () => { startX = null; resetPos(); });
+
+    // Mouse events (desktop preview)
+    fgEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      onStart(e.clientX, e.clientY);
+      const mm = (ev) => onMove(ev.clientX, ev.clientY, ev);
+      const mu = () => {
+        window.removeEventListener('mousemove', mm);
+        window.removeEventListener('mouseup', mu);
+        onEnd();
+      };
+      window.addEventListener('mousemove', mm);
+      window.addEventListener('mouseup', mu);
+    });
+
+    fgEl.addEventListener('click', (e) => {
+      if (moved) {
+        e.preventDefault();
+        e.stopPropagation();
+        moved = false;
+        return;
+      }
+      khToggleCheck(itemId);
+    });
+  }
+
+  function renderGuideTab() {
+    const ks = loadKaihuangState();
+    const headerEl = document.getElementById('guideHeaderCard');
+    const listEl = document.getElementById('guideList');
+    if (!headerEl || !listEl) return;
+
+    const activeSteps = KAIHUANG_STEPS.filter((it) => !ks.deleted[it.id]);
+    const doneCount = activeSteps.filter((it) => ks.checked[it.id]).length;
+    const deletedCount = KAIHUANG_STEPS.length - activeSteps.length;
+    const pct = activeSteps.length ? Math.round((doneCount / activeSteps.length) * 100) : 0;
+
+    headerEl.innerHTML = `
+      <div class="kh-team-card">
+        <div class="kh-head-row">
+          <span class="kh-title">S10-11 开荒执行清单</span>
+          <div class="kh-tuntian-switch" role="group" aria-label="屯田令开关">
+            <button type="button" class="kh-tt-btn ${ks.boughtOrder ? 'active' : ''}" id="btnKhPaid">已购屯田令</button>
+            <button type="button" class="kh-tt-btn ${!ks.boughtOrder ? 'active' : ''}" id="btnKhFree">未购(免费)</button>
+          </div>
+        </div>
+        <div class="kh-progress-bar">
+          <span style="flex-shrink:0;font-variant-numeric:tabular-nums;">已完成 <strong style="color:var(--gold);">${doneCount}</strong>/${activeSteps.length}（${pct}%）</span>
+          <div class="progress-track" style="flex:1;margin:0;"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
+        </div>
+        <div class="kh-toolbar">
+          <button type="button" class="mini-btn" id="btnKhToggleTeam">${guideTeamExpanded ? '收起阵容速查 ▲' : '阵容与姜维武力线 ▼'}</button>
+          <div class="kh-toolbar-btns">
+            <button type="button" class="mini-btn" id="btnKhUndo" ${ks.undoStack.length ? '' : 'disabled'}>↶ 撤销</button>
+            ${deletedCount > 0 ? `<button type="button" class="mini-btn" id="btnKhRestore">恢复已删(${deletedCount})</button>` : ''}
+            <button type="button" class="mini-btn" id="btnKhReset">重置</button>
+          </div>
+        </div>
+        ${guideTeamExpanded ? `
+          <div class="kh-team-box">
+            <div><strong>1队（弓主力）</strong>：诸葛亮 + 姜维<span class="kh-dim">(主1技能)</span> + 庞统<span class="kh-dim">(主2技能)</span> · 13级前专打<strong>盾/弓</strong>，13级后可按需转贾诩/司马懿打盾盾。</div>
+            <div><strong>2队（骑副队）</strong>：马超<span class="kh-dim">(主2副1)</span> + 典韦<span class="kh-dim">(主2副1)</span> + 曹操<span class="kh-dim">(主2副1)</span> · 天赋：<strong>伐异 · 埋伏 · 兵势 · 守卫</strong>（10级地起找草丛吃埋伏）。</div>
+            <div class="kh-jw-strip">
+              <span class="kh-jw-pill">10-11地 姜维≥181武</span>
+              <span class="kh-jw-pill">12地 ≥191武</span>
+              <span class="kh-jw-pill">13地 ≥201武</span>
+              <span class="kh-jw-pill">14地 ≥208武</span>
+            </div>
+            <div class="kh-dim" style="margin-top:4px;">💡 提示：点击任意条目可打勾/取消打勾；<strong>向右滑动</strong>可删去条目，误删点顶部「撤销」恢复。</div>
+          </div>
+        ` : `<div class="hint-text" style="margin:0;">1队诸葛姜维庞统(盾/弓) · 2队马超典韦曹操 · <strong>右滑删去</strong> / 点击打勾</div>`}
+      </div>`;
+
+    headerEl.querySelector('#btnKhPaid').onclick = () => { ks.boughtOrder = true; saveKaihuangState(); renderGuideTab(); };
+    headerEl.querySelector('#btnKhFree').onclick = () => { ks.boughtOrder = false; saveKaihuangState(); renderGuideTab(); };
+    headerEl.querySelector('#btnKhToggleTeam').onclick = () => { guideTeamExpanded = !guideTeamExpanded; renderGuideTab(); };
+    headerEl.querySelector('#btnKhUndo').onclick = khUndo;
+    const rstDelBtn = headerEl.querySelector('#btnKhRestore');
+    if (rstDelBtn) {
+      rstDelBtn.onclick = () => {
+        ks.deleted = {};
+        saveKaihuangState();
+        renderGuideTab();
+        showToast('已恢复全部删去条目');
+      };
+    }
+    headerEl.querySelector('#btnKhReset').onclick = () => {
+      openModal('重置开荒清单', `
+        <div style="font-size:13px;line-height:1.6;margin-bottom:12px;">将清空所有打勾与删去记录，恢复为完整的 ${KAIHUANG_STEPS.length} 条开荒步骤（不影响抽卡台账数据）。</div>
+        <button class="btn btn-danger-outline btn-full" id="mKhDoReset">确认重置</button>
+      `, (body) => {
+        body.querySelector('#mKhDoReset').onclick = () => {
+          const keepOrder = ks.boughtOrder;
+          kaihuangState = defaultKaihuangState();
+          kaihuangState.boughtOrder = keepOrder;
+          saveKaihuangState();
+          closeModal();
+          renderGuideTab();
+          showToast('开荒清单已重置');
+        };
+      });
+    };
+
+    document.querySelectorAll('#guideFilterBar .chip').forEach((c) => {
+      c.classList.toggle('active', c.dataset.gcat === guideFilterCat);
+      c.onclick = () => { guideFilterCat = c.dataset.gcat; renderGuideTab(); };
+    });
+
+    const catLabelMap = { land: '打地', sweep: '扫荡', build: '建筑', tuntian: '屯田', tech: '科技' };
+    const filtered = activeSteps.filter((it) => guideFilterCat === 'ALL' || it.cat === guideFilterCat);
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="kh-empty">当前筛选下暂无待办条目，可切换筛选或点「恢复已删」。</div>';
+      return;
+    }
+
+    let html = '';
+    for (const st of KAIHUANG_STAGES) {
+      const stageItems = filtered.filter((it) => it.stage === st.id);
+      if (!stageItems.length) continue;
+      const stageDone = stageItems.filter((it) => ks.checked[it.id]).length;
+      html += `<div class="kh-stage-head"><span>${escHtml(st.title)}</span><span class="kh-stage-count">${stageDone}/${stageItems.length}</span></div>`;
+      for (const it of stageItems) {
+        const done = !!ks.checked[it.id];
+        const detail = it.cat === 'tuntian' ? (ks.boughtOrder ? it.detailPaid : it.detailFree) : it.detail;
+        html += `<div class="kh-item-wrap" data-khwrap="${it.id}">
+          <div class="kh-item-bg">🗑 删去</div>
+          <div class="kh-item-fg ${done ? 'is-done' : ''}" data-khfg="${it.id}">
+            <button type="button" class="kh-check" aria-label="切换完成">${done ? '✓' : ''}</button>
+            <div class="kh-item-body">
+              <div class="kh-item-top">
+                <span class="kh-lv">${escHtml(it.lv)}</span>
+                <span class="kh-tag ${it.cat}">${catLabelMap[it.cat] || ''}</span>
+                <span class="kh-item-title">${escHtml(it.title)}</span>
+              </div>
+              <div class="kh-item-detail">${escHtml(detail)}</div>
+            </div>
+          </div>
+        </div>`;
+      }
+    }
+    listEl.innerHTML = html;
+
+    listEl.querySelectorAll('.kh-item-wrap').forEach((wrapEl) => {
+      const fgEl = wrapEl.querySelector('.kh-item-fg');
+      if (fgEl) bindSwipeDelete(wrapEl, fgEl, wrapEl.dataset.khwrap);
+    });
   }
 
   function renderHistoryTab() {
