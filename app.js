@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.7.1';
+  const APP_VERSION = '1.8.0';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -55,7 +55,116 @@
     },
   ];
 
-  // S10/S11 开荒全流程清单（融合 S10 全部 20 章 NewbieTask 主线任务 + 用户双队打地节奏表 + DP最优建筑顺序 + 屯田令双模式）
+  // S10 全部 17 个可升级建筑精确消耗表 [Wood, Metal]（源自 Season/s10/BuildingUpgrade.lua）
+  const S10_BUILD_COSTS = [{"bt":1,"name":"君主殿","maxLv":18,"costs":[[3000,0],[12000,0],[21000,0],[30000,0],[39000,0],[58500,0],[97500,97500],[200000,200000],[400000,400000],[610000,610000],[820000,820000],[1040000,1040000],[1280000,1280000],[1520000,1520000],[2000000,2000000],[2600000,2600000],[3200000,3200000],[8000000,8000000]]},{"bt":3,"name":"研学馆","maxLv":5,"costs":[[18600,43400],[260000,520000],[560000,1120000],[1150000,2300000],[2300000,4600000]]},{"bt":39,"name":"军事府","maxLv":18,"costs":[[2400,0],[9600,0],[16800,0],[24000,0],[31200,0],[46800,46800],[78000,78000],[117000,117000],[240000,240000],[370000,370000],[500000,490000],[630000,630000],[770000,770000],[910000,910000],[1240000,1240000],[1580000,1580000],[1920000,1920000],[3800000,3800000]]},{"bt":5,"name":"募兵所","maxLv":18,"costs":[[1200,0],[4800,0],[8400,0],[12000,0],[15600,0],[32800,14000],[54600,23400],[97500,39000],[200000,80000],[300000,120000],[400000,160000],[520000,210000],[640000,260000],[760000,310000],[1040000,410000],[1320000,520000],[1600000,630000],[3200000,1300000]]},{"bt":6,"name":"校场","maxLv":18,"costs":[[2000,0],[8000,0],[14000,0],[20000,0],[26000,0],[46800,31200],[78000,52000],[195000,130000],[400000,270000],[610000,410000],[820000,540000],[1040000,700000],[1280000,850000],[1520000,1000000],[2000000,1380000],[2600000,1750000],[3200000,2120000],[6400000,4300000]]},{"bt":25,"name":"盾兵营","maxLv":18,"costs":[[1600,0],[6400,0],[11200,0],[16000,0],[20800,0],[31200,31200],[52000,52000],[104000,104000],[210000,210000],[320000,320000],[430000,430000],[560000,560000],[680000,680000],[800000,800000],[1100000,1100000],[1400000,1400000],[1700000,1700000],[3400000,3400000]]},{"bt":26,"name":"弓兵营","maxLv":18,"costs":[[1600,0],[6400,0],[11200,0],[16000,0],[20800,0],[31200,31200],[52000,52000],[104000,104000],[210000,210000],[320000,320000],[430000,430000],[560000,560000],[680000,680000],[800000,800000],[1100000,1100000],[1400000,1400000],[1700000,1700000],[3400000,3400000]]},{"bt":28,"name":"骑兵营","maxLv":18,"costs":[[1600,0],[6400,0],[11200,0],[16000,0],[20800,0],[31200,31200],[52000,52000],[104000,104000],[210000,210000],[320000,320000],[430000,430000],[560000,560000],[680000,680000],[800000,800000],[1100000,1100000],[1400000,1400000],[1700000,1700000],[3400000,3400000]]},{"bt":32,"name":"木工坊","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[4680,7020],[7800,11700],[9700,24400],[20000,50000],[30000,75000],[40000,100000],[50000,125000],[60000,150000],[70000,175000],[95000,237500],[120000,300000],[145000,362500],[174000,435000]]},{"bt":31,"name":"石作坊","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[7020,4680],[11700,7800],[24400,9700],[50000,20000],[75000,30000],[100000,40000],[125000,50000],[150000,60000],[175000,70000],[237500,95000],[300000,120000],[362500,145000],[435000,174000]]},{"bt":30,"name":"磨坊","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[5850,5850],[9800,9800],[19500,19500],[40000,40000],[60000,60000],[80000,80000],[100000,100000],[120000,120000],[140000,140000],[190000,190000],[240000,240000],[290000,290000],[348000,348000]]},{"bt":23,"name":"木料仓","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[1560,2340],[2600,3900],[3250,8125],[7000,17500],[10000,25000],[13000,32500],[16500,41250],[20000,50000],[23500,58750],[31500,78750],[40000,100000],[48500,121250],[58200,145500]]},{"bt":10,"name":"石料库","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[2340,1560],[3900,2600],[8125,3250],[17500,7000],[25000,10000],[32500,13000],[41250,16500],[50000,20000],[58750,23500],[78750,31500],[100000,40000],[121250,48500],[145500,58200]]},{"bt":11,"name":"粮谷仓","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[1950,1950],[3250,3250],[6500,6500],[14000,14000],[20000,20000],[26000,26000],[33000,33000],[40000,40000],[47000,47000],[63000,63000],[80000,80000],[97000,97000],[116400,116400]]},{"bt":24,"name":"民居","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[5850,5850],[9750,9750],[24400,24400],[50000,50000],[75000,75000],[100000,100000],[125000,125000],[150000,150000],[175000,175000],[237500,237500],[300000,300000],[362500,362500],[435000,435000]]},{"bt":8,"name":"钱庄","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[1950,1950],[3250,3250],[8125,8125],[17500,17500],[25000,25000],[32500,32500],[41250,41250],[50000,50000],[58750,58750],[78750,78750],[100000,100000],[121250,121250],[145500,145500]]},{"bt":40,"name":"城防","maxLv":18,"costs":[[400,0],[1600,0],[2800,0],[4000,0],[5200,0],[6240,9360],[10400,15600],[19500,32500],[40800,68000],[62500,104000],[82000,137000],[105000,175000],[128000,213000],[150000,250000],[205000,340000],[260000,433000],[315000,525000],[630000,1050000]]}];
+
+  function calcBuildUpgradePlan(cfg, nowDate) {
+    const c = cfg || {};
+    const bt = Number(c.bt) || 1;
+    const bObj = S10_BUILD_COSTS.find((b) => b.bt === bt) || S10_BUILD_COSTS[0];
+    const fromLv = Math.max(0, Math.min(bObj.maxLv - 1, Math.floor(Number(c.fromLv) || 0)));
+    const toLv = Math.max(fromLv + 1, Math.min(bObj.maxLv, Math.floor(Number(c.toLv) || (fromLv + 1))));
+
+    let totalW = 0;
+    let totalM = 0;
+    let maxSingleW = 0;
+    let maxSingleM = 0;
+    for (let lv = fromLv + 1; lv <= toLv; lv++) {
+      const pair = bObj.costs[lv - 1] || [0, 0];
+      totalW += pair[0];
+      totalM += pair[1];
+      if (pair[0] > maxSingleW) maxSingleW = pair[0];
+      if (pair[1] > maxSingleM) maxSingleM = pair[1];
+    }
+
+    const curW = Math.max(0, Number(c.curW) || 0) * 10000;
+    const curM = Math.max(0, Number(c.curM) || 0) * 10000;
+    const rateW = Math.max(0, Number(c.rateW) || 0) * 10000; // per hour
+    const rateM = Math.max(0, Number(c.rateM) || 0) * 10000;
+    const boxSize = Math.max(0, Number(c.boxSize) || 5) * 10000;
+    const choiceBoxes = Math.max(0, Math.floor(Number(c.choiceBoxes) || 0));
+    const woodBoxes = Math.max(0, Math.floor(Number(c.woodBoxes) || 0));
+    const metalBoxes = Math.max(0, Math.floor(Number(c.metalBoxes) || 0));
+
+    const baseNeedW = Math.max(0, totalW - curW - woodBoxes * boxSize);
+    const baseNeedM = Math.max(0, totalM - curM - metalBoxes * boxSize);
+
+    // Optimize integer allocation k (for wood) and choiceBoxes-k (for metal) to minimize max(tW, tM)
+    let bestWBox = 0;
+    let bestMBox = 0;
+    let bestMin = Infinity;
+    let bestUsed = Infinity;
+    const maxUsefulW = boxSize > 0 ? Math.ceil(baseNeedW / boxSize) : 0;
+    const maxUsefulM = boxSize > 0 ? Math.ceil(baseNeedM / boxSize) : 0;
+
+    if (boxSize <= 0 || choiceBoxes <= 0 || (baseNeedW === 0 && baseNeedM === 0)) {
+      const tW = baseNeedW === 0 ? 0 : (rateW > 0 ? (baseNeedW / rateW) * 60 : Infinity);
+      const tM = baseNeedM === 0 ? 0 : (rateM > 0 ? (baseNeedM / rateM) * 60 : Infinity);
+      bestMin = Math.max(tW, tM);
+    } else {
+      for (let k = 0; k <= Math.min(choiceBoxes, maxUsefulW); k++) {
+        const remW = Math.max(0, baseNeedW - k * boxSize);
+        const remMBoxesMax = Math.min(choiceBoxes - k, maxUsefulM);
+        const mBoxes = remMBoxesMax;
+        const remM = Math.max(0, baseNeedM - mBoxes * boxSize);
+        const tW = remW === 0 ? 0 : (rateW > 0 ? (remW / rateW) * 60 : Infinity);
+        const tM = remM === 0 ? 0 : (rateM > 0 ? (remM / rateM) * 60 : Infinity);
+        const wait = Math.max(tW, tM);
+        const used = k + mBoxes;
+        if (wait < bestMin - 1e-6 || (Math.abs(wait - bestMin) <= 1e-6 && used < bestUsed)) {
+          bestMin = wait;
+          bestWBox = k;
+          bestMBox = mBoxes;
+          bestUsed = used;
+        }
+      }
+      // Trim unnecessary extra boxes if waiting time is already 0
+      if (bestMin === 0) {
+        bestWBox = Math.min(bestWBox, maxUsefulW);
+        bestMBox = Math.min(bestMBox, maxUsefulM);
+      }
+    }
+
+    const remW = Math.max(0, baseNeedW - bestWBox * boxSize);
+    const remM = Math.max(0, baseNeedM - bestMBox * boxSize);
+    const leftoverChoice = Math.max(0, choiceBoxes - bestWBox - bestMBox);
+
+    let wait14Min = 0;
+    if (c.day1Before14 && bestMin > 0) {
+      const ref = nowDate instanceof Date ? nowDate : new Date();
+      const bj = new Date(ref.getTime() + 8 * 3600 * 1000);
+      const curMinOfDay = bj.getUTCHours() * 60 + bj.getUTCMinutes();
+      if (curMinOfDay < 14 * 60) {
+        wait14Min = 14 * 60 - curMinOfDay;
+      }
+    }
+
+    const totalWaitMin = Number.isFinite(bestMin) ? Math.ceil(bestMin) + wait14Min : Infinity;
+    const minWoodWh = maxSingleW > 1500000 ? Math.ceil((maxSingleW - 1000000) / 500000) : 1;
+    const minMetalWh = maxSingleM > 1500000 ? Math.ceil((maxSingleM - 1000000) / 500000) : 1;
+
+    return {
+      name: bObj.name,
+      fromLv,
+      toLv,
+      totalW,
+      totalM,
+      remW,
+      remM,
+      bestWBox,
+      bestMBox,
+      leftoverChoice,
+      prodWaitMin: Number.isFinite(bestMin) ? Math.ceil(bestMin) : Infinity,
+      wait14Min,
+      totalWaitMin,
+      minWoodWh,
+      minMetalWh,
+      maxSingleW,
+      maxSingleM,
+    };
+  }
+
+  // S10/S11 开荒全流程清单（融合 S10 全部 20 章 NewbieTask 主线任务 + 用户双队打地节奏表 + DP最优建筑顺序 + 首日14:00起产 + 6章解锁扫荡 + 精确科技顺序）
   const KAIHUANG_STAGES = [
     { id: 's1', title: '阶段一 · 第1~5章（1~5本 · 1~7级）' },
     { id: 's2', title: '阶段二 · 第6~8章（6~8本 · 7~22级）' },
@@ -66,7 +175,8 @@
   ];
 
   const KAIHUANG_STEPS = [
-    // 阶段一：第 1~5 章 (1~5本 · 1~7级)
+    // 阶段一：第 1~5 章 (1~5本 · 1~7级；注意：1~5章未解锁扫荡，首日14:00后才起产回体！)
+    { id: 'c0_day1_14', stage: 's1', cat: 'land', lv: '首日14:00', title: '首日14:00后才开始回复体力和产资源', detail: '14:00前不自然回体也不产出！初始体力务必精打细算，抢在14:00前打完1级地并直奔外城4级盾/弓地，把高产内城林/石地铺开，14:00一到吃满高时产与回体。' },
     { id: 'c1_land', stage: 's1', cat: 'land', lv: '1章·1级', title: '打3块内城1级地 + 扩建林场1级', detail: '落地打满3块内城1级地（每块经验100）→升3级；同步扩建1块内城林场至1级，部曲一上阵主将，1名武将升2级。' },
     { id: 'c1_b2', stage: 's1', cat: 'build', lv: '1章·1→2本', title: '木工坊1 → 木料仓1 → 校场1 → 2本', detail: '严格按主线零冗余升级（繁荣度恰好53/53k），升君主殿2级。' },
     { id: 'c2_b', stage: 's1', cat: 'build', lv: '2章·2本', title: '募兵所1 → 磨坊1 → 粮谷仓1', detail: '全部完成后繁荣度恰好76/76k，可直接接3章升3本。' },
@@ -75,60 +185,60 @@
     { id: 'c3_land', stage: 's1', cat: 'land', lv: '3章·内城', title: '扩建2林场至2级 + 4内城地至2级', detail: '优先扩建内城林场（补前期纯木缺口）及另外2块内城资源地至2级。' },
     { id: 'c4_b4', stage: 's1', cat: 'build', lv: '4章·3→4本', title: '募兵3/磨坊3/木工坊3 → 4本 → 校场4', detail: '繁荣度恰好119/119k升4本，立刻升校场4开双队（累计上阵4名武将）。' },
     { id: 'c45_land', stage: 's1', cat: 'land', lv: '4~5章·3级', title: '双队打外城4级地（专挑盾/弓）', detail: '诸葛姜维庞统+马超典韦曹操一举完成4章「占≥2级外城地+势力120」与5章「占≥3级外城地+势力300」。天赋点：伐异·埋伏·兵势·守卫。' },
-    { id: 'c4_sweep', stage: 's1', cat: 'sweep', lv: '4章·扫荡', title: '扫荡4级地冲7级 + 4内城地3级', detail: '扫荡外城4级地拉至7级（无经验衰减），同步扩建4块内城资源地至3级，达成4章「2队带兵2000」。' },
+    { id: 'c4_rush7', stage: 's1', cat: 'land', lv: '4章·冲7级', title: '换块打4级地冲7级（未解扫荡！）', detail: '注意：第6章任务完成后才解锁扫荡！1~5章只能通过占领/换打新外城4级盾/弓地冲到7级，同步扩建4块内城地至3级，达成4章「2队带兵2000」。' },
     { id: 'c5_b5', stage: 's1', cat: 'build', lv: '5章·4→5本', title: '四方馆1 + 盾/弓/骑4 → 5本 → 布告1', detail: '繁荣度恰好226/226k升5本，补建布告1并完成1次陈情任务。' },
     { id: 'c5_tech', stage: 's1', cat: 'tech', lv: '5章·养成', title: '共鸣10级 + 天赋4次 + 林场4级', detail: '共鸣升至10级、武将天赋累计学习4次、扩建1块内城林场至4级。' },
     { id: 'c5_land', stage: 's1', cat: 'land', lv: '5章·7级', title: '7级打内城5级地（盾/弓优先）', detail: '13级地前专挑盾/弓守军，单块经验1200、产2100/h。' },
-    { id: 'c5_tt', stage: 's1', cat: 'tuntian', lv: '5章·屯田', title: '第5章强制屯田任务 & 首次屯田策略', detailPaid: '【已购令】在内城5级林场屯1~2次木，快速补齐5→6本纯木缺口，不囤石/铜。', detailFree: '【免费令】仅在第5章任务用1次免费令屯4~5级木，其余令全部攒着留给6~7级破石期。' },
+    { id: 'c5_tt', stage: 's1', cat: 'tuntian', lv: '5章·省令', title: '放地省令过第5章屯田任务！', detailPaid: '【已购令·放地省令】先在低级地开屯触发任务完成，立刻放地/取消返还屯田令，千万别浪费令在5级地上！第一次真屯尽量留到8级地（3900/h）。', detailFree: '【免费令·放地省令】开屯触发第5章任务后立刻放地/取消返还令牌，零损耗过任务！把全部免费令留给外城8级地及以后。' },
 
-    // 阶段二：第 6~8 章 (6~8本 · 7~22级)
+    // 阶段二：第 6~8 章 (6~8本 · 7~22级；第6章解锁扫荡！)
     { id: 'c6_b6', stage: 's2', cat: 'build', lv: '6章·5→6本', title: '纯木补繁荣冲6本（280k）', detail: '募兵5→校场5→A营(弓)5→木料仓5/粮仓5→磨坊4/木工坊4/城防4（实达284/280k），升君主殿6级。' },
     { id: 'c6_acad', stage: 's2', cat: 'build', lv: '6章·6本', title: '6本秒建石作坊1 + 石料库1 + 研学馆1', detail: '研学馆1仅耗6.2万资源白拿54k繁荣，是全游戏性价比最高的单级建筑。' },
-    { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2 + 共鸣15 + 白波第1章', detail: '立刻开点研学馆科技并保持不断档；同期完成共鸣15级、所有武将技能总等级20级、通关白波挑战第1章。' },
-    { id: 'c6_land', stage: 's2', cat: 'land', lv: '6章·内城', title: '扩建2块内城石场5级 + 扫荡1次', detail: '完成第6章「扩建2块内城石场至5级 + 扫荡内城资源地1次 + 势力值600」。' },
-    { id: 'c67_sweep', stage: 's2', cat: 'sweep', lv: '6~7章·扫荡', title: '扫荡5级地冲11级 → 打内城6级地', detail: '扫荡内城5级地冲11级，随即打内城6级盾/弓地（经验1600），优先扩建1块内城资源地至6级（7章任务）。' },
+    { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2 + 共鸣15 + 白波第1章', detail: '推荐先点「弓兵攻击Ⅰ(5)→骑兵攻击Ⅰ(5)」（兼顾战力与9章20级）；同期完成共鸣15级、技能总等级20级、通关白波挑战第1章。' },
+    { id: 'c6_land', stage: 's2', cat: 'land', lv: '6章·解扫荡', title: '扩建2块石场5级 + 解锁扫荡1次', detail: '完成第6章「扩建2块内城石场至5级 + 扫荡内城资源地1次 + 势力值600」。本节点起正式解锁扫荡功能！' },
+    { id: 'c67_sweep', stage: 's2', cat: 'sweep', lv: '6~7章·扫荡', title: '扫荡5级地冲11级 → 打内城6级地', detail: '扫荡功能已开！扫荡内城5级地冲11级，随即打内城6级盾/弓地（经验1600），优先扩建1块内城资源地至6级（7章任务）。' },
     { id: 'c7_b7', stage: 's2', cat: 'build', lv: '7章·6→7本', title: '补繁荣冲7本 → 秒升校场7（3将）', detail: '石料库5→石作坊4→B/C营5（377.5/376k）→升7本→秒升校场7解锁第3将满编（当前上阵6名武将）。' },
     { id: 'c7_tech', stage: 's2', cat: 'tech', lv: '7章·主线', title: '势力1500 + 共鸣18 + 破贼第3章', detail: '同步推进势力值达到1500、共鸣等级18级、所有武将技能总等级40级、通关破贼平寇第3章。' },
     { id: 'c78_land', stage: 's2', cat: 'land', lv: '7~8章·15级', title: '扫荡6级冲15级 → 打内城7级铜矿', detail: '三将成型后扫荡6级地冲15级，打内城7级地时优先扩建1块内城铜矿至7级（直接完成第8章主线）。' },
-    { id: 'c78_tt', stage: 's2', cat: 'tuntian', lv: '7~8章·屯田', title: '破石期屯田（双资源均衡）', detailPaid: '【已购令】重点屯6~7级石场+林场（石:木≈1:1），为7→8本双耗与军事府铺垫。', detailFree: '【免费令】仅在令快满溢时屯6~7级石场，尽量省到外城8~10级地再大额转化。' },
     { id: 'c8_b8', stage: 's2', cat: 'build', lv: '8章·7→8本', title: '冲8本 → 民居1 + 钱庄1 + 军事府4', detail: '募兵7/双仓7/粮仓7→A&B营7/C营6→双工坊6/磨坊6/城防6（480.5/475k）→8本→落地立刻建民居1+钱庄1+军事府1→4（+1800带兵）。' },
     { id: 'c8_sweep', stage: 's2', cat: 'sweep', lv: '8章·主线', title: '扫荡7级地冲22级 + 2队8500兵', detail: '借8本+军事府4优势扫荡内城7级地冲22级，完成第8章「势力值2500 + 2队带兵8500」。' },
 
     // 阶段三：第 9~12 章 (8~10本 · 22~36级)
     { id: 'c89_land', stage: 's3', cat: 'land', lv: '8~9章·22级', title: '22级打外城8级地 → 势力4200', detail: '8本+4级军事府达标后转外城8级盾/弓地（经验3500、产3900/h），稳步冲第9章势力值4200。' },
-    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '科技总级≥20 + 技能60 + 破贼第5章', detail: '硬卡点！6本起持续点科技确保第9章总等级≥20；同步达成技能总等级60与通关破贼平寇第5章。' },
+    { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '首次真屯尽量从外城8级地开始！', detailPaid: '【已购令】忍住6~7级不乱屯，从外城8级地（3900/h，是5级地的1.86倍）正式开屯石场+林场（石:木≈1:1）。', detailFree: '【免费令】除非令牌快满溢，否则务必憋到8级地再开屯石/木短板，严禁屯粮/铜。' },
+    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '科技总级≥20 + 技能60 + 破贼第5章', detail: '最优顺序：弓兵攻击Ⅰ(5)→骑兵攻击Ⅰ(5)→弓兵防御Ⅰ(5)→骑兵防御Ⅰ(5)＝恰好20级（仅3.6万，双主力+10%攻防！）。极度缺资源时可改点预备征兵Ⅰ(5)+部曲招兵Ⅰ(5)仅7500。' },
     { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '9~10章·27级', title: '扫荡8级冲27级 → 打外城9级+转换', detail: '扫荡外城8级地冲27级，开外城9级地（经验4700）；扩建1块内城地至8级并完成1次内城资源地转换（10章任务）。' },
     { id: 'c910_b9', stage: 's3', cat: 'build', lv: '9~10章·8→9本', title: '冲9本 → 军事府7 + 研学2 + 弓营9', detail: '民居/钱庄7→募兵8/双仓8/双工坊8/粮仓8→A营8/C营7/磨坊7/城防7（590.5/590k）→升9本→秒升军事府7+研学馆2+弓兵营9（二阶弓）。' },
     { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '31级打外城10级地（二阶弓+埋伏）', detail: '必备：二阶弓+找草丛吃「埋伏」天赋+姜维武力≥181；同步完成10章「2队带兵10000」与技能总等级80。' },
-    { id: 'c11_tech', stage: 's3', cat: 'tech', lv: '11章·科技', title: '科技总级≥30 + 技能100 + 破贼第7章', detail: '硬卡点！确保科技总等级≥30、所有武将技能总等级100、势力值8000、通关破贼平寇第7章。' },
+    { id: 'c11_tech', stage: 's3', cat: 'tech', lv: '11章·科技', title: '科技总级≥30 + 技能100 + 破贼第7章', detail: '补「盾兵攻击Ⅰ(5)+盾兵防御Ⅰ(5)+集火减伤Ⅰ(5)」（累计35级过11章并解锁军事Ⅱ！），同步完成势力值8000与破贼平寇第7章。' },
     { id: 'c1112_b10', stage: 's3', cat: 'build', lv: '11~12章·9→10本', title: '骑营9(二阶骑弓)+募兵9 → 10本', detail: '补齐744.5/740k繁荣度冲10本；落地秒升校场10（开3队，累计上阵9名武将）+军事府9。' },
     { id: 'c12_tech', stage: 's3', cat: 'tech', lv: '12章·养成', title: '共鸣30级 + 天赋12次 + 内城地9级', detail: '完成第12章「共鸣等级30级 + 武将天赋累计学习12次 + 扩建1块内城资源地至9级」。' },
     { id: 'c1012_sweep', stage: 's3', cat: 'sweep', lv: '10~12章·扫荡', title: '扫荡外城10级地冲36级', detail: '依托二阶弓骑低损连刷外城10级地（经验5900）至36级。' },
-    { id: 'c1012_tt', stage: 's3', cat: 'tuntian', lv: '10~12章·屯田', title: '中期屯田（主石辅木，禁屯铜）', detailPaid: '【已购令】拉满屯10~11级石场为主+林场，战损高时补1~2次粮，不屯铜矿。', detailFree: '【免费令】全部砸在8~11级（或当前最高级）石/木短板地，严禁浪费在粮或铜上。' },
+    { id: 'c1012_tt', stage: 's3', cat: 'tuntian', lv: '10~12章·屯田', title: '中期屯田（主石辅木，禁屯铜）', detailPaid: '【已购令】拉满屯10~11级石场为主+林场，战损高时补1~2次粮，不屯铜矿。', detailFree: '【免费令】全部砸在10~11级（或当前最高级）石/木短板地，严禁浪费在粮或铜上。' },
 
     // 阶段四：第 13~14 章 (11~12本 · 36~40级)
     { id: 'c13_land', stage: 's4', cat: 'land', lv: '13章·36级', title: '36级打内城11级地（≥7级军事府）', detail: '二阶骑弓 + ≥7级军事府 + 姜维武力≥181；单块经验8200、产4800/h。' },
     { id: 'c13_b11', stage: 's4', cat: 'build', lv: '13章·10→11本', title: '补繁荣910k冲11本 → 军事府11', detail: '募兵10→双工坊9/双仓9/粮建9→C营9/城防9→民居9/钱庄8（921/910k）→升11本→秒升军事府11。' },
-    { id: 'c13_tech', stage: 's4', cat: 'tech', lv: '13章·主线', title: '二阶科技满 + 破贼10 + 2队16000兵', detail: '拉满二阶兵种科技，完成势力值10000、破贼平寇第10章；预警：军事府11仅+900兵，需武将等级同步补足16000兵。' },
+    { id: 'c13_tech', stage: 's4', cat: 'tech', lv: '13章·科技', title: '拉满弓骑军事Ⅱ + 破贼10 + 16000兵', detail: '点满「弓攻Ⅱ(5)+骑攻Ⅱ(5)+弓防Ⅱ(5)+骑防Ⅱ(5)」（累计55级，提前跨过14章科技50！）；完成势力10000、破贼平寇第10章与2队16000兵。' },
     { id: 'c1314_sweep', stage: 's4', cat: 'sweep', lv: '13~14章·38级', title: '扫荡11级冲38级 → 打内城12级地', detail: '扫荡内城11级地冲38级，再开内城12级地（必备：9~11级军事府 + 二阶科技拉满 + 姜维武力≥191）。' },
     { id: 'c14_b12', stage: 's4', cat: 'build', lv: '14章·11→12本', title: '冲12本 → 军事府12+研学3+双营12', detail: '先补募兵11/双工坊11/双仓11/粮建11/A营11/B&C营10/城防10/民居钱庄10（1108/1100k）冲12本；落地立刻军事府12+研学3+三阶虎豹骑/三阶弓（直接达13本门槛1316/1310k！）。' },
-    { id: 'c14_tech', stage: 's4', cat: 'tech', lv: '14章·主线', title: '科技总级≥50 + 破贼12 + 8块地10级', detail: '完成第14章「研学馆科技总等级50 + 通关破贼平寇第12章 + 扩建8块内城资源地至10级」。' },
+    { id: 'c14_tech', stage: 's4', cat: 'tech', lv: '14章·科技', title: '科技总级≥50 + 破贼12 + 8块地10级', detail: '补「盾攻Ⅱ(5)+盾防Ⅱ(5)+集火减伤Ⅱ(5)」（累计70级，提前跨过17章科技70并解锁军事Ⅲ！）；完成破贼平寇第12章与扩建8块内城资源地至10级。' },
 
     // 阶段五：第 15~17 章 (13~15本 · 40~42级)
-    { id: 'c15_sweep', stage: 's5', cat: 'sweep', lv: '15章·扫荡', title: '三阶科技拉满 + 扫荡12级冲40级', detail: '点满三阶核心兵种科技，扫荡内城12级地将主力推至40级。' },
+    { id: 'c15_sweep', stage: 's5', cat: 'sweep', lv: '15章·扫荡', title: '拉满弓骑军事Ⅲ + 扫荡12级冲40级', detail: '点满「弓攻Ⅲ(5)+骑攻Ⅲ(5)+弓防Ⅲ(5)+骑防Ⅲ(5)」（累计90级），扫荡内城12级地至40级。' },
     { id: 'c15_land', stage: 's5', cat: 'land', lv: '15章·40级', title: '40级打内城13级地（三阶虎豹骑/弓）', detail: '必备：三阶虎豹骑/弓 + 三阶科技拉满 + 姜维武力≥201；13级地后可按需转「贾诩/司马懿」打盾盾。' },
     { id: 'c15_b13', stage: 's5', cat: 'build', lv: '15章·13本', title: '13本 → 军事府13 + 校场13（4队）', detail: '零额外成本提前开4队；同步完成15章「势力值12000 + 破贼平寇第14章 + 2队带兵18500」。' },
     { id: 'c16_b14', stage: 's5', cat: 'build', lv: '16章·14本', title: '补繁荣1540k冲14本 + 8块地11级', detail: '募兵13/双工坊13/双仓13/粮建12（1543/1540k）冲14本；完成16章「势力12500 + 破贼第16章 + 扩建8块内城地至11级」。' },
     { id: 'c1617_land', stage: 's5', cat: 'land', lv: '16~17章·41级', title: '41级打14级地 → 扫荡42级开15级地', detail: '必备：≥12级军事府 + 姜维武力≥208；稳刷内城14级地（经验15200）至42级即可尝试开15级地（经验17600）。' },
     { id: 'c17_b15', stage: 's5', cat: 'build', lv: '17章·14→15本', title: '冲15本 → 军事府15+研学4+双营15', detail: '先补军事府14/募兵14/双工坊14/双仓14/粮建14/三营13/城防13/钱庄13/民居11（1801/1800k）冲15本；落地军事府15+研学4+双主力四阶兵（直接达16本门槛2111/2090k！）。' },
-    { id: 'c17_tech', stage: 's5', cat: 'tech', lv: '17章·科技', title: '科技总级≥70 + 势力13000 + 破贼18', detail: '完成第17章「研学馆科技总等级70 + 势力值13000 + 通关破贼平寇第18章」。' },
+    { id: 'c17_tech', stage: 's5', cat: 'tech', lv: '17章·科技', title: '科技总级≥70 + 势力13000 + 破贼18', detail: '已借军事Ⅱ达到70级！同步完成势力值13000与通关破贼平寇第18章。' },
 
     // 阶段六：第 18~20 章 (16~18本 · 冲满收尾)
     { id: 'c1820_tt', stage: 's6', cat: 'tuntian', lv: '18~20章·屯田', title: '后期屯田（提前备研学5石料）', detailPaid: '【已购令】全屯12~14级资源地，按「石55% : 木45%」分配，提前攒够18本800万木石与研学馆5所需460万石料。', detailFree: '【免费令】全屯当前最高级石/木短板地；木多石少升募兵/石坊/石库/校场，石多木少升木坊/木仓/研学/城防平衡库存。' },
     { id: 'c18_b16', stage: 's6', cat: 'build', lv: '18章·16本', title: '升16本 + 破贼22 + 8块地12级', detail: '繁荣度已达2111/2090k直接升16本；完成18章「势力值13500 + 破贼平寇第22章 + 扩建8块内城地至12级」。' },
     { id: 'c19_b17', stage: 's6', cat: 'build', lv: '19章·16→17本', title: '冲17本 + 破贼26 + 8块地13级', detail: '军事府16→募兵16/双工坊16/双仓16/粮建16→C营15/城防15→民居钱庄15/校场14（2438/2410k）升17本；完成19章「势力14000 + 破贼第26章 + 扩建8块内城地至13级」。' },
     { id: 'c20_b18', stage: 's6', cat: 'build', lv: '20章·17→18本', title: '精确卡线2760k冲18本', detail: '军事府17→双工坊17/木料仓17→双主力兵营17/C营16→校场15（恰好2760/2760k，双仓≥14级防卡800万木石）。' },
-    { id: 'c20_end', stage: 's6', cat: 'tech', lv: '20章·终局', title: 'A营18 → 研学5(科技100) → 破贼30', detail: '18本落地先升第一主力兵营18（5阶）与研学馆5，达成20章「科技总级100 + 破贼平寇第30章 + 2队带兵24000」；按需再补军事府18、B营18与校场17（5队）。' },
+    { id: 'c20_end', stage: 's6', cat: 'tech', lv: '20章·终局', title: 'A营18 → 研学5 → 辅助低价凑科技100', detail: '最省资源过科技100：最后10级绝不硬点高价军事Ⅳ/Ⅴ，改点辅助Ⅰ（每项5级仅3750，如预备征兵Ⅰ/部曲招兵Ⅰ/重伤时间Ⅰ/主城耐久Ⅰ）或辅助Ⅱ（每项5级5750）不到1万资源秒满100级！同步完成破贼平寇第30章与2队带兵24000。' },
   ];
 
   /* ================= Utilities (Beijing UTC+8) ================= */
@@ -1144,6 +1254,8 @@
     renderInGameCardClipHtml,
     KAIHUANG_STAGES,
     KAIHUANG_STEPS,
+    S10_BUILD_COSTS,
+    calcBuildUpgradePlan,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = CoreAPI;
@@ -1162,6 +1274,7 @@
   let kaihuangState = null;
   let guideFilterCat = 'ALL';
   let guideTeamExpanded = false;
+  let guideCalcExpanded = false;
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
   let activePool = uiPref.pool || 'main';
@@ -3107,12 +3220,30 @@
   }
 
   /* ================= v1.7.0 开荒清单页 ================= */
+  function defaultKaihuangCalc() {
+    return {
+      bt: 1,
+      fromLv: 8,
+      toLv: 9,
+      curW: 0,
+      curM: 0,
+      rateW: 5,
+      rateM: 5,
+      choiceBoxes: 0,
+      boxSize: 5,
+      woodBoxes: 0,
+      metalBoxes: 0,
+      day1Before14: false,
+    };
+  }
+
   function defaultKaihuangState() {
     return {
       boughtOrder: true,
       checked: {},
       deleted: {},
       undoStack: [],
+      calc: defaultKaihuangCalc(),
     };
   }
 
@@ -3138,6 +3269,7 @@
             checked,
             deleted,
             undoStack,
+            calc: p.calc && typeof p.calc === 'object' ? { ...defaultKaihuangCalc(), ...p.calc } : defaultKaihuangCalc(),
           };
           return kaihuangState;
         }
@@ -3294,8 +3426,27 @@
     });
   }
 
+  function fmtDurationMin(mins) {
+    if (!Number.isFinite(mins)) return '∞（请填时产）';
+    if (mins <= 0) return '现在即可升级';
+    const d = Math.floor(mins / 1440);
+    const h = Math.floor((mins % 1440) / 60);
+    const m = mins % 60;
+    const parts = [];
+    if (d > 0) parts.push(`${d}天`);
+    if (h > 0) parts.push(`${h}小时`);
+    if (m > 0 || !parts.length) parts.push(`${m}分`);
+    return parts.join('');
+  }
+
+  function fmtWan(n) {
+    const v = n / 10000;
+    return v >= 100 ? v.toFixed(1).replace(/\.0$/, '') + '万' : v.toFixed(2).replace(/\.?0+$/, '') + '万';
+  }
+
   function renderGuideTab() {
     const ks = loadKaihuangState();
+    if (!ks.calc) ks.calc = defaultKaihuangCalc();
     const headerEl = document.getElementById('guideHeaderCard');
     const listEl = document.getElementById('guideList');
     if (!headerEl || !listEl) return;
@@ -3304,6 +3455,7 @@
     const doneCount = activeSteps.filter((it) => ks.checked[it.id]).length;
     const deletedCount = KAIHUANG_STEPS.length - activeSteps.length;
     const pct = activeSteps.length ? Math.round((doneCount / activeSteps.length) * 100) : 0;
+    const bOpts = S10_BUILD_COSTS.map((b) => `<option value="${b.bt}" ${Number(ks.calc.bt) === b.bt ? 'selected' : ''}>${escHtml(b.name)}(1-${b.maxLv})</option>`).join('');
 
     headerEl.innerHTML = `
       <div class="kh-team-card">
@@ -3319,32 +3471,113 @@
           <div class="progress-track" style="flex:1;margin:0;"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
         </div>
         <div class="kh-toolbar">
-          <button type="button" class="mini-btn" id="btnKhToggleTeam">${guideTeamExpanded ? '收起阵容速查 ▲' : '阵容与姜维武力线 ▼'}</button>
+          <div class="kh-toolbar-btns">
+            <button type="button" class="mini-btn" id="btnKhToggleTeam">${guideTeamExpanded ? '收起速查 ▲' : '阵容/科技速查 ▼'}</button>
+            <button type="button" class="mini-btn" id="btnKhToggleCalc">${guideCalcExpanded ? '收起计时 ▲' : '⏱ 资源箱/升本计时'}</button>
+          </div>
           <div class="kh-toolbar-btns">
             <button type="button" class="mini-btn" id="btnKhUndo" ${ks.undoStack.length ? '' : 'disabled'}>↶ 撤销</button>
-            ${deletedCount > 0 ? `<button type="button" class="mini-btn" id="btnKhRestore">恢复已删(${deletedCount})</button>` : ''}
+            ${deletedCount > 0 ? `<button type="button" class="mini-btn" id="btnKhRestore">恢复(${deletedCount})</button>` : ''}
             <button type="button" class="mini-btn" id="btnKhReset">重置</button>
           </div>
         </div>
         ${guideTeamExpanded ? `
           <div class="kh-team-box">
-            <div><strong>1队（弓主力）</strong>：诸葛亮 + 姜维<span class="kh-dim">(主1技能)</span> + 庞统<span class="kh-dim">(主2技能)</span> · 13级前专打<strong>盾/弓</strong>，13级后可按需转贾诩/司马懿打盾盾。</div>
-            <div><strong>2队（骑副队）</strong>：马超<span class="kh-dim">(主2副1)</span> + 典韦<span class="kh-dim">(主2副1)</span> + 曹操<span class="kh-dim">(主2副1)</span> · 天赋：<strong>伐异 · 埋伏 · 兵势 · 守卫</strong>（10级地起找草丛吃埋伏）。</div>
+            <div><strong>1队（弓主力）</strong>：诸葛亮 + 姜维<span class="kh-dim">(主1技能)</span> + 庞统<span class="kh-dim">(主2技能)</span> · 13级前打<strong>盾/弓</strong>，13级后可转贾诩/司马懿打盾盾。</div>
+            <div><strong>2队（骑副队）</strong>：马超<span class="kh-dim">(主2副1)</span> + 典韦<span class="kh-dim">(主2副1)</span> + 曹操<span class="kh-dim">(主2副1)</span> · 天赋：<strong>伐异 · 埋伏 · 兵势 · 守卫</strong>。</div>
+            <div style="margin-top:3px;"><strong>科技最优顺序</strong>：弓骑Ⅰ(20级) → 补盾Ⅰ/集火Ⅰ(35级) → 弓骑Ⅱ(55级) → 补盾Ⅱ/集火Ⅱ(70级) → 弓骑Ⅲ(90级) → <strong>辅助Ⅰ/Ⅱ低价凑满100级</strong>。</div>
             <div class="kh-jw-strip">
-              <span class="kh-jw-pill">10-11地 姜维≥181武</span>
+              <span class="kh-jw-pill">10-11地 ≥181武</span>
               <span class="kh-jw-pill">12地 ≥191武</span>
               <span class="kh-jw-pill">13地 ≥201武</span>
               <span class="kh-jw-pill">14地 ≥208武</span>
+              <span class="kh-jw-pill">首日14:00起产</span>
+              <span class="kh-jw-pill">6章解扫荡</span>
+              <span class="kh-jw-pill">5章放地省令</span>
             </div>
-            <div class="kh-dim" style="margin-top:4px;">💡 提示：点击任意条目可打勾/取消打勾；<strong>向右滑动</strong>可删去条目，误删点顶部「撤销」恢复。</div>
           </div>
-        ` : `<div class="hint-text" style="margin:0;">1队诸葛姜维庞统(盾/弓) · 2队马超典韦曹操 · <strong>右滑删去</strong> / 点击打勾</div>`}
+        ` : ''}
+        ${guideCalcExpanded ? `
+          <div class="kh-calc-panel" id="khCalcPanel">
+            <div class="kh-calc-presets">
+              <button type="button" class="mini-btn" data-khpre="1,8,9">8→9本</button>
+              <button type="button" class="mini-btn" data-khpre="1,11,12">11→12本</button>
+              <button type="button" class="mini-btn" data-khpre="1,14,15">14→15本</button>
+              <button type="button" class="mini-btn" data-khpre="1,17,18">17→18本</button>
+              <button type="button" class="mini-btn" data-khpre="3,4,5">研学4→5</button>
+            </div>
+            <div class="kh-calc-grid">
+              <label><span>目标建筑</span><select id="khCBt">${bOpts}</select></label>
+              <label><span>当前→目标级</span><div class="kh-pair"><input type="number" id="khCFrom" min="0" max="17" value="${ks.calc.fromLv}" /><span>→</span><input type="number" id="khCTo" min="1" max="18" value="${ks.calc.toLv}" /></div></label>
+              <label><span>当前木材(万)</span><input type="number" step="0.1" id="khCW" value="${ks.calc.curW}" /></label>
+              <label><span>当前石料(万)</span><input type="number" step="0.1" id="khCM" value="${ks.calc.curM}" /></label>
+              <label><span>木时产(万/h)</span><input type="number" step="0.1" id="khCRW" value="${ks.calc.rateW}" /></label>
+              <label><span>石时产(万/h)</span><input type="number" step="0.1" id="khCRM" value="${ks.calc.rateM}" /></label>
+              <label><span>自选资源箱(个)</span><input type="number" min="0" id="khCChoice" value="${ks.calc.choiceBoxes}" /></label>
+              <label><span>单箱额度(万)</span><input type="number" step="0.5" min="0" id="khCBoxSz" value="${ks.calc.boxSize}" /></label>
+              <label><span>专用木箱(个)</span><input type="number" min="0" id="khCWBox" value="${ks.calc.woodBoxes}" /></label>
+              <label><span>专用石箱(个)</span><input type="number" min="0" id="khCMBox" value="${ks.calc.metalBoxes}" /></label>
+            </div>
+            <label class="kh-calc-chk"><input type="checkbox" id="khC14" ${ks.calc.day1Before14 ? 'checked' : ''} /><span>首日未到 14:00（叠加距今日 14:00 起产等待）</span></label>
+            <div class="kh-calc-res" id="khCalcResult"></div>
+          </div>
+        ` : (!guideTeamExpanded ? `<div class="hint-text" style="margin:0;">首日14:00起产 · 6章解扫荡 · 5章放地省令首屯8级 · <strong>右滑删去</strong>/点击打勾</div>` : '')}
       </div>`;
 
     headerEl.querySelector('#btnKhPaid').onclick = () => { ks.boughtOrder = true; saveKaihuangState(); renderGuideTab(); };
     headerEl.querySelector('#btnKhFree').onclick = () => { ks.boughtOrder = false; saveKaihuangState(); renderGuideTab(); };
     headerEl.querySelector('#btnKhToggleTeam').onclick = () => { guideTeamExpanded = !guideTeamExpanded; renderGuideTab(); };
+    headerEl.querySelector('#btnKhToggleCalc').onclick = () => { guideCalcExpanded = !guideCalcExpanded; renderGuideTab(); };
     headerEl.querySelector('#btnKhUndo').onclick = khUndo;
+
+    if (guideCalcExpanded) {
+      const resEl = headerEl.querySelector('#khCalcResult');
+      const updateCalc = () => {
+        ks.calc = {
+          bt: Number(headerEl.querySelector('#khCBt').value) || 1,
+          fromLv: Number(headerEl.querySelector('#khCFrom').value) || 0,
+          toLv: Number(headerEl.querySelector('#khCTo').value) || 1,
+          curW: Number(headerEl.querySelector('#khCW').value) || 0,
+          curM: Number(headerEl.querySelector('#khCM').value) || 0,
+          rateW: Number(headerEl.querySelector('#khCRW').value) || 0,
+          rateM: Number(headerEl.querySelector('#khCRM').value) || 0,
+          choiceBoxes: Number(headerEl.querySelector('#khCChoice').value) || 0,
+          boxSize: Number(headerEl.querySelector('#khCBoxSz').value) || 0,
+          woodBoxes: Number(headerEl.querySelector('#khCWBox').value) || 0,
+          metalBoxes: Number(headerEl.querySelector('#khCMBox').value) || 0,
+          day1Before14: !!headerEl.querySelector('#khC14').checked,
+        };
+        saveKaihuangState();
+        const r = calcBuildUpgradePlan(ks.calc);
+        const whNote = (r.minWoodWh > 1 || r.minMetalWh > 1)
+          ? `<div class="kh-dim" style="margin-top:3px;">📦 防卡仓要求：木料仓 ≥ <strong>${r.minWoodWh}级</strong> · 石料库 ≥ <strong>${r.minMetalWh}级</strong></div>`
+          : '';
+        const boxNote = (r.bestWBox > 0 || r.bestMBox > 0 || r.leftoverChoice > 0)
+          ? `<div>自选箱最优分配：开木 <strong>${r.bestWBox}</strong> 个 + 开石 <strong>${r.bestMBox}</strong> 个${r.leftoverChoice > 0 ? `（结余 ${r.leftoverChoice} 个）` : ''}</div>`
+          : '';
+        const d14Note = r.wait14Min > 0 ? `（含距14:00起产等待 ${fmtDurationMin(r.wait14Min)}）` : '';
+        resEl.innerHTML = `
+          <div><strong>${escHtml(r.name)} ${r.fromLv}→${r.toLv}</strong> 需木 <strong>${fmtWan(r.totalW)}</strong> · 石 <strong>${fmtWan(r.totalM)}</strong></div>
+          ${boxNote}
+          <div>开箱后仍缺：木 <strong>${fmtWan(r.remW)}</strong> · 石 <strong>${fmtWan(r.remM)}</strong></div>
+          <div style="margin-top:3px;">预计升级等待：<strong style="color:var(--gold);font-size:13px;">${fmtDurationMin(r.totalWaitMin)}</strong> ${d14Note}</div>
+          ${whNote}`;
+      };
+      ['#khCBt', '#khCFrom', '#khCTo', '#khCW', '#khCM', '#khCRW', '#khCRM', '#khCChoice', '#khCBoxSz', '#khCWBox', '#khCMBox', '#khC14'].forEach((sel) => {
+        const el = headerEl.querySelector(sel);
+        if (el) { el.oninput = updateCalc; el.onchange = updateCalc; }
+      });
+      headerEl.querySelectorAll('[data-khpre]').forEach((btn) => {
+        btn.onclick = () => {
+          const [bt, f, t] = btn.dataset.khpre.split(',').map(Number);
+          headerEl.querySelector('#khCBt').value = String(bt);
+          headerEl.querySelector('#khCFrom').value = String(f);
+          headerEl.querySelector('#khCTo').value = String(t);
+          updateCalc();
+        };
+      });
+      updateCalc();
+    }
     const rstDelBtn = headerEl.querySelector('#btnKhRestore');
     if (rstDelBtn) {
       rstDelBtn.onclick = () => {
