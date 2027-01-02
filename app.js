@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.9.0';
+  const APP_VERSION = '1.9.1';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -352,70 +352,70 @@
   ];
 
   const KAIHUANG_STEPS = [
-    // 阶段一：第 1~5 章 (1~5本 · 1~7级；注意：1~5章还没解锁扫荡，首日14:00后才开始自然回体产资源)
-    { id: 'c1_b2', stage: 's1', cat: 'build', lv: '1章·升2本', title: '建木工坊、木料仓、校场，升君主殿2级', detail: '先把木工坊、木料仓、校场各升到1级，给第1队上阵主将，然后直接点升君主殿2级。' },
-    { id: 'c1_land', stage: 's1', cat: 'land', lv: '1章·1→3级', title: '打3块内城1级地升到3级，再升1块林场1级', detail: '出门打满3块内城1级地（每块100经验，一共300经验刚好升到3级），顺手把1块内城林场升到1级。' },
-    { id: 'c2_b', stage: 's1', cat: 'build', lv: '2章·升建筑', title: '建募兵所1级、磨坊1级、粮谷仓1级', detail: '按顺序建完这3个建筑，繁荣度刚好够下一步升君主殿3级。' },
-    { id: 'c2_tech', stage: 's1', cat: 'tech', lv: '2章·养成', title: '扩建3块内城地到1级，点1次典籍研习', detail: '挑3块内城资源地升到1级；进典籍点1次研习；顺手把1个武将升到3级、任意技能升到2级。' },
-    { id: 'c3_b3', stage: 's1', cat: 'build', lv: '3章·升3本', title: '升君主殿3级，校场升到2级', detail: '升完君主殿3级立刻把校场升到2级，给第1队再多上阵1个武将，解锁共鸣系统（全队等级同步）。' },
-    { id: 'c3_land', stage: 's1', cat: 'land', lv: '3章·扩内城', title: '把2块林场和另外2块内城地升到2级', detail: '前期缺木头，先把2块内城林场升到2级，再挑2块内城资源地升到2级（一共4块2级）。' },
-    { id: 'c4_b4', stage: 's1', cat: 'build', lv: '4章·升4本', title: '募兵所、磨坊、木工坊升3级，升君主殿4级和校场4级', detail: '把这三个升到3级后就能升君主殿4级，落地马上把校场升到4级，解锁第2支队伍。' },
-    { id: 'c45_land', stage: 's1', cat: 'land', lv: '4~5章·3级', title: '两队各带2个武将，打外城4级地（专挑盾/弓）', detail: '4级校场每队只能带2个武将（总共4人，7级校场才开第3个位置）。外城4级地每块50势力，打3块就过4章（120势力），打满6块直接过5章（300势力）。天赋点：伐异、埋伏、兵势、守卫。' },
-    { id: 'c4_rush7', stage: 's1', cat: 'land', lv: '4章·冲7级', title: '换块打外城4级地冲到7级（这时还不能扫荡）', detail: '第6章做完才解锁扫荡！现在只能多打几块新的外城4级盾/弓地把等级拉到7级，顺手把4块内城地升到3级，凑够2队2000兵。' },
-    { id: 'c5_b5', stage: 's1', cat: 'build', lv: '5章·升5本', title: '建四方馆1级，盾/弓/骑兵营升4级，升君主殿5级', detail: '做完这些正好够繁荣度升君主殿5级，落地补建1级布告栏并点1次陈情任务。' },
-    { id: 'c5_tech', stage: 's1', cat: 'tech', lv: '5章·养成', title: '共鸣升到10级，学4次天赋，林场升4级', detail: '共鸣拉到10级、武将天赋累计点4次、把1块内城林场升到4级。' },
-    { id: 'c5_land', stage: 's1', cat: 'land', lv: '5章·7级', title: '7级去打内城5级地（专挑盾/弓）', detail: '13级地之前只挑盾兵和弓兵守军打，战损最低。每块5级地给1200经验、每小时产2100资源。' },
-    { id: 'c5_tt', stage: 's1', cat: 'tuntian', lv: '5章·省令', title: '第5章屯田任务：先开屯再取消，别浪费令', detailPaid: '【已购屯田令】找块低级地开屯田，任务一跳完成马上放地或取消，把令牌退回来！第一次真屯田留给外城8级地（每小时3900资源）。', detailFree: '【免费令】找块低级地开屯田，任务完成马上放地或取消把令退回来，一个免费令都别浪费在5级地上！' },
+    // 阶段一：第 1~5 章
+    { id: 'c1_b2', stage: 's1', cat: 'build', lv: '1章·升2本', title: '建木工坊/木料仓/校场，升君主殿2级', detail: '先上阵主将再升2本。', subs: ['木工坊 1级', '木料仓 1级', '校场 1级（上阵主将）', '君主殿 2级'] },
+    { id: 'c1_land', stage: 's1', cat: 'land', lv: '1章·1→3级', title: '打3块内城1级地，升1块林场1级', detail: '300经验正好升3级。', subs: ['内城1级地 ×3', '内城林场 1级'] },
+    { id: 'c2_b', stage: 's1', cat: 'build', lv: '2章·升建筑', title: '建募兵所、磨坊、粮谷仓', detail: '建完正好够3本繁荣度。', subs: ['募兵所 1级', '磨坊 1级', '粮谷仓 1级'] },
+    { id: 'c2_tech', stage: 's1', cat: 'tech', lv: '2章·养成', title: '扩建3块内城地，研习典籍', detail: '顺手完成武将和技能基础升级。', subs: ['3块内城地 1级', '典籍研习 1次', '1将升3级 + 任意技能2级'] },
+    { id: 'c3_b3', stage: 's1', cat: 'build', lv: '3章·升3本', title: '升君主殿3级，校场2级', detail: '解锁共鸣，全队等级同步。', subs: ['君主殿 3级', '校场 2级（上阵2将）', '解锁共鸣'] },
+    { id: 'c3_land', stage: 's1', cat: 'land', lv: '3章·扩内城', title: '4块内城地升2级（优先林场）', detail: '前期缺木头。', subs: ['2块林场 2级', '另外2块内城地 2级'] },
+    { id: 'c4_b4', stage: 's1', cat: 'build', lv: '4章·升4本', title: '升3级后冲君主殿4级、校场4级', detail: '解锁第2队。', subs: ['募兵所/磨坊/木工坊 3级', '君主殿 4级', '校场 4级（开2队）'] },
+    { id: 'c45_land', stage: 's1', cat: 'land', lv: '4~5章·3级', title: '双队各2将打外城4级地（盾/弓）', detail: '50势/块；天赋：伐异·埋伏·兵势·守卫。', subs: ['占3块外城4级地（150势过4章）', '补到6块外城4级地（300势过5章）'] },
+    { id: 'c4_rush7', stage: 's1', cat: 'land', lv: '4章·冲7级', title: '换打外城4级地冲7级', detail: '6章才解扫荡，现在只能换地打。', subs: ['武将冲到 7级', '4块内城地 3级', '2队带兵 2000'] },
+    { id: 'c5_b5', stage: 's1', cat: 'build', lv: '5章·升5本', title: '建四方馆、3兵营4级，升君主殿5级', detail: '落地补布告栏1级做陈情。', subs: ['四方馆 1级', '盾兵营/弓兵营/骑兵营 4级', '君主殿 5级', '布告栏 1级 + 陈情1次'] },
+    { id: 'c5_tech', stage: 's1', cat: 'tech', lv: '5章·养成', title: '共鸣10级、天赋4次、林场4级', detail: '', subs: ['共鸣 10级', '天赋学习 4次', '1块林场 4级'] },
+    { id: 'c5_land', stage: 's1', cat: 'land', lv: '5章·7级', title: '7级打内城5级地（盾/弓）', detail: '1200经验/块，2100/小时。', subs: ['内城5级地（盾/弓）'] },
+    { id: 'c5_tt', stage: 's1', cat: 'tuntian', lv: '5章·省令', title: '第5章屯田：开屯后立刻取消', detailPaid: '退回令牌，首屯留给8级地。', detailFree: '退回令牌，免费令全留8级地。', subs: ['低级地开屯触发任务', '立刻放地/取消退令'] },
 
-    // 阶段二：第 6~8 章 (6~8本 · 7~22级；第6章做完解锁扫荡！)
-    { id: 'c6_b6', stage: 's2', cat: 'build', lv: '6章·升6本', title: '升募兵所、校场、弓兵营、骑兵营到5级，升君主殿6级', detail: '把募兵所、校场、弓兵营、骑兵营、木料仓、粮谷仓升到5级，磨坊、木工坊升到4级，直接就能升君主殿6级（实达28.4万≥28万，完全不用点城防）。' },
-    { id: 'c6_acad', stage: 's2', cat: 'build', lv: '6章·建研学馆', title: '6本落地秒建：石作坊1级、石料库1级、研学馆1级', detail: '研学馆1级花不了多少资源就能加一大截繁荣度，落地第一时间就建上。' },
-    { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2，立刻开始挂一阶弓/骑科技', detail: '注意科技不是只耗一种资源！一阶科技耗木材+石料，弓骑主力4项一共3.6万木+3.6万石，建完研学馆1级就直接无缝挂着。顺手把共鸣升15级、技能总级升20级、打通白波挑战第1章。' },
-    { id: 'c6_land', stage: 's2', cat: 'land', lv: '6章·解扫荡', title: '扩建2块5级石场，外城凑够600势力，解锁扫荡', detail: '把2块内城石场升到5级；外城5级地每块100势力，占6块（或者留着4级地混着占）凑够600势力；扫荡内城地1次，正式解锁扫荡！' },
-    { id: 'c67_sweep', stage: 's2', cat: 'sweep', lv: '6~7章·扫荡', title: '扫荡内城5级地冲到11级', detail: '扫荡解锁了！直接扫荡内城5级地升到11级，等7本和7级校场出来再开6级地。' },
-    { id: 'c7_b7', stage: 's2', cat: 'build', lv: '7章·升7本', title: '升君主殿7级，秒升校场7级（每队3人满编）', detail: '先升石料库5级、石作坊4级、盾兵营5级，够繁荣度就升君主殿7级，落地秒升校场7级解锁每队第3个位置（共6个武将，全队共鸣等级同步）。' },
-    { id: 'c7_tech', stage: 's2', cat: 'tech', lv: '7章·主线', title: '共鸣升18级，技能总级40，打通破贼第3章', detail: '把这些日常养成顺手点掉，准备开6级地。' },
-    { id: 'c78_land', stage: 's2', cat: 'land', lv: '7~8章·11→15级', title: '11级打6级地（外城凑1500势力），15级打内城7级铜矿', detail: '3人满编后11级去打内城6级地（顺手扩1块6级地），外城6级地每块150势力、占约10块凑够1500势力过7章；扫荡6级冲到15级，马上去打内城7级铜矿（完成8章任务），顺便占几块外城7级地（每块200势力）。' },
-    { id: 'c8_b8', stage: 's2', cat: 'build', lv: '8章·升8本', title: '升君主殿8级，落地建民居1、钱庄1、军事府4级', detail: '把募兵所、木料仓、石料库、粮谷仓、弓兵营、骑兵营、盾兵营都升到7级，木工坊、石作坊、磨坊升到6级，完全不用点城防就够繁荣度升君主殿8级（实达47.65万≥47.5万）；落地先建民居1、钱庄1，再把军事府冲到4级（多带1800兵）。' },
-    { id: 'c8_sweep', stage: 's2', cat: 'sweep', lv: '8章·扫荡7级', title: '扫荡内城7级地冲22级，外城凑2500势力，2队8500兵', detail: '15级打过7级地后直接扫荡7级地（每块2300经验）冲到22级；外城7级地每块200势力，占约13块（或6/7级混占）凑够2500势力，靠军事府4级完成2队8500兵。' },
+    // 阶段二：第 6~8 章
+    { id: 'c6_b6', stage: 's2', cat: 'build', lv: '6章·升6本', title: '升君主殿6级（不用点城防）', detail: '繁荣度28.4万≥28万。', subs: ['募兵所/校场/弓兵营/骑兵营 5级', '木料仓/粮谷仓 5级', '磨坊/木工坊 4级', '君主殿 6级'] },
+    { id: 'c6_acad', stage: 's2', cat: 'build', lv: '6章·研学馆', title: '6本落地秒建3个建筑', detail: '研学馆1级性价比最高。', subs: ['石作坊 1级', '石料库 1级', '研学馆 1级'] },
+    { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2，起挂一阶弓/骑', detail: '一阶耗木+石（主力4项3.6万木+3.6万石）。', subs: ['研学馆起挂一阶弓/骑（≥2级）', '共鸣 15级 + 技能总级 20', '白波挑战第1章'] },
+    { id: 'c6_land', stage: 's2', cat: 'land', lv: '6章·解扫荡', title: '2块5级石场、600势力、解锁扫荡', detail: '外城5级地100势/块。', subs: ['2块内城石场 5级', '外城凑 600势力（约6块5级地）', '扫荡内城地1次（解锁扫荡）'] },
+    { id: 'c67_sweep', stage: 's2', cat: 'sweep', lv: '6~7章·扫荡', title: '扫荡内城5级地冲11级', detail: '等7级校场再开6级地。', subs: ['扫荡5级地到 11级'] },
+    { id: 'c7_b7', stage: 's2', cat: 'build', lv: '7章·升7本', title: '升君主殿7级，秒升校场7级', detail: '每队3将满编，共鸣等级同步。', subs: ['石料库 5级 + 石作坊 4级', '盾兵营 5级', '君主殿 7级', '校场 7级'] },
+    { id: 'c7_tech', stage: 's2', cat: 'tech', lv: '7章·主线', title: '共鸣18级、技能40、破贼第3章', detail: '', subs: ['共鸣 18级', '技能总级 40', '破贼平寇第3章'] },
+    { id: 'c78_land', stage: 's2', cat: 'land', lv: '7~8章·11→15级', title: '11级打6级地，15级打内城7级铜矿', detail: '外城6级150势/块，7级200势/块。', subs: ['11级打内城6级地（扩1块6级）', '外城凑 1500势力（约10块6级）', '扫荡6级地到 15级', '打内城7级铜矿'] },
+    { id: 'c8_b8', stage: 's2', cat: 'build', lv: '8章·升8本', title: '升君主殿8级，建民居/钱庄/军事府4级', detail: '实达47.65万≥47.5万，不用点城防。', subs: ['募兵所/木料仓/石料库/粮谷仓 7级', '弓兵营/骑兵营/盾兵营 7级', '木工坊/石作坊/磨坊 6级', '君主殿 8级', '民居 1级 + 钱庄 1级', '军事府 4级（+1800兵）'] },
+    { id: 'c8_sweep', stage: 's2', cat: 'sweep', lv: '8章·扫荡7级', title: '扫荡7级地冲22级，凑2500势力', detail: '外城7级地200势/块。', subs: ['扫荡7级地到 22级', '外城凑 2500势力（约13块7级）', '2队带兵 8500'] },
 
-    // 阶段三：第 9~12 章 (8~10本 · 22~36级)
-    { id: 'c89_land', stage: 's3', cat: 'land', lv: '8~9章·22级', title: '22级打外城8级地，换占约18块凑4200势力', detail: '君主殿8级加军事府4级稳过外城8级盾/弓地（每块3500经验、每小时产3900资源、240势力）。把低级外城地慢慢换成8级地，约18块就能稳过9章（4200势力）。' },
-    { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '第一次真屯田，从外城8级地开始！', detailPaid: '【已购屯田令】前面忍住别乱屯，从外城8级地（产量是5级地的1.86倍）开始屯石场和林场，石头和木头大概1:1分配。', detailFree: '【免费令】除非令快满了，否则都憋到8级地再开屯缺的那种资源（石头或木头），千万别拿去屯粮或铜币。' },
-    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '点满一阶弓/骑攻防到20级，技能60，过破贼第5章', detail: '按「弓攻Ⅰ→骑攻Ⅰ→弓防Ⅰ→骑防Ⅰ」各点满5级正好20级（共3.6万木+3.6万石，双主力加10%攻防）。如果真的极度缺木石，可以先点便宜的一阶辅助凑数（每项5级只要1250木+3750石）。' },
-    { id: 'sat_shop', stage: 's3', cat: 'build', lv: '周六·商店', title: '周六贡献商店先换木石铜冲本，周日再买2个聚义令', detail: '【周六优先】先换石料10份=30万（4200贡献）、木材10份=30万（4200贡献），再按缺口换铜币（420贡献换3万，最多10份），全力冲君主殿和军事府。【周日再买令】两天刷满约16000贡献后，周日换2个聚义令（5600贡献），剩下的按缺口补粮草或2小时研究加速（560一个）。' },
-    { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '9~10章·27级', title: '扫荡8级地冲27级，打外城9级地+内城地转换1次', detail: '先扫荡外城8级地冲到27级，再开外城9级地（每块4700经验、270势力）；顺手把1块内城地升到8级，并做1次内城资源地转换（10章任务）。' },
-    { id: 'c910_b9', stage: 's3', cat: 'build', lv: '9~10章·升9本', title: '升君主殿9级，秒升军事府7级、研学馆2级、弓兵营9级', detail: '先升民居和钱庄到7级，募兵所、木料仓、石料库、木工坊、石作坊、粮谷仓到8级，弓兵营8级，盾兵营、磨坊、城防到7级，升完君主殿9级马上点军事府7、研学馆2、弓兵营9（出二阶弓），接着挂二阶科技。' },
-    { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '扫荡9级地冲31级，然后打外城10级地', detail: '先扫荡外城9级地升到31级；必须带上二阶弓、找草丛吃「埋伏」天赋、姜维武力≥181再去开外城10级地（每块5900经验、300势力）。顺手过10章的2队10000兵和技能总级80。' },
-    { id: 'c11_tech', stage: 's3', cat: 'tech', lv: '11章·科技', title: '科技补到35级，技能100，外城凑够8000势力', detail: '补「盾兵攻击Ⅰ、盾兵防御Ⅰ、集火减伤Ⅰ」各5级（累计35级，过11章还能解锁军事Ⅱ）。把低级外城地换成9级（270势力）和10级（300势力）地，大概27块10级地就能凑够8000势力，顺便过破贼第7章。' },
-    { id: 'c1112_b10', stage: 's3', cat: 'build', lv: '11~12章·升10本', title: '骑兵营升9级（二阶骑弓）→ 升君主殿10级和校场10级', detail: '把骑兵营和募兵所升到9级凑够繁荣度冲君主殿10级；落地秒升校场10级（解锁第3队，全队共鸣等级同步，不用单独给3队练级）和军事府9级。' },
-    { id: 'c12_tech', stage: 's3', cat: 'tech', lv: '12章·养成', title: '共鸣升30级，学12次天赋，1块内城地升9级', detail: '把第12章要求的共鸣等级、天赋次数和内城9级地顺手做完。' },
-    { id: 'c1012_sweep', stage: 's3', cat: 'sweep', lv: '10~12章·扫荡', title: '扫荡外城10级地冲到36级', detail: '有了二阶弓和二阶骑，低战损连刷外城10级地（每块5900经验）直接冲到36级。' },
-    { id: 'c1012_tt', stage: 's3', cat: 'tuntian', lv: '10~12章·屯田', title: '中期屯田：多屯石头、少屯木头，别屯铜币', detailPaid: '【已购屯田令】优先屯10~11级石场，其次林场；战损高缺兵粮时补1~2次粮草，不屯铜矿。', detailFree: '【免费令】全部用来屯10~11级（或当前最高级）缺的石头或木头，别浪费在粮草和铜币上。' },
+    // 阶段三：第 9~12 章
+    { id: 'c89_land', stage: 's3', cat: 'land', lv: '8~9章·22级', title: '22级打外城8级地（凑4200势力）', detail: '3500经验/块，3900/小时，240势/块。', subs: ['外城换占约18块8级地（4320势）'] },
+    { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '首次真屯田：外城8级地', detailPaid: '石场+林场约1:1。', detailFree: '全屯短板石/木，禁屯粮铜。', subs: ['外城8级石场/林场开屯'] },
+    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '一阶弓/骑攻防20级，技能60，破贼5', detail: '3.6万木+3.6万石；缺资源用一阶辅助填缝。', subs: ['弓攻Ⅰ/骑攻Ⅰ/弓防Ⅰ/骑防Ⅰ 各5级', '技能总级 60', '破贼平寇第5章'] },
+    { id: 'sat_shop', stage: 's3', cat: 'build', lv: '周六·商店', title: '周六换木石铜 → 周日买2个聚义令', detail: '2天约16000贡献；先建筑后令牌。', subs: ['周六：石料 10份(30万 / 4200贡献)', '周六：木材 10份(30万 / 4200贡献)', '周六：铜币按缺口(420贡献/3万)', '周日：聚义令 ×2(5600贡献)', '余下补粮草或2小时研究加速'] },
+    { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '9~10章·27级', title: '扫荡8级冲27级，打外城9级+转换', detail: '4700经验/块，270势/块。', subs: ['扫荡8级地到 27级', '打外城9级地', '1块内城地 8级', '内城资源地转换 1次'] },
+    { id: 'c910_b9', stage: 's3', cat: 'build', lv: '9~10章·升9本', title: '升君主殿9级，军事府7/研学馆2/弓兵营9', detail: '落地开二阶弓并挂二阶科技。', subs: ['民居/钱庄 7级', '募兵所/木料仓/石料库/木工坊/石作坊/粮谷仓 8级', '弓兵营 8级', '盾兵营/磨坊/城防 7级', '君主殿 9级', '军事府 7级 + 研学馆 2级 + 弓兵营 9级'] },
+    { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '扫荡9级冲31级，打外城10级地', detail: '二阶弓 + 草丛埋伏 + 姜维武力≥181。', subs: ['扫荡9级地到 31级', '打外城10级地', '2队带兵 10000 + 技能总级 80'] },
+    { id: 'c11_tech', stage: 's3', cat: 'tech', lv: '11章·科技', title: '科技35级、技能100、8000势力', detail: '解锁军事Ⅱ；外城9级270势/10级300势。', subs: ['盾攻Ⅰ/盾防Ⅰ/集火减伤Ⅰ 各5级', '技能总级 100 + 破贼第7章', '外城凑 8000势力（约27块10级地）'] },
+    { id: 'c1112_b10', stage: 's3', cat: 'build', lv: '11~12章·升10本', title: '升君主殿10级，校场10级，军事府9级', detail: '开3队，共鸣同步不用单独练3队。', subs: ['骑兵营 9级 + 募兵所 9级', '君主殿 10级', '校场 10级 + 军事府 9级'] },
+    { id: 'c12_tech', stage: 's3', cat: 'tech', lv: '12章·养成', title: '共鸣30级、天赋12次、内城地9级', detail: '', subs: ['共鸣 30级', '天赋学习 12次', '1块内城地 9级'] },
+    { id: 'c1012_sweep', stage: 's3', cat: 'sweep', lv: '10~12章·扫荡', title: '扫荡外城10级地冲36级', detail: '5900经验/块。', subs: ['扫荡10级地到 36级'] },
+    { id: 'c1012_tt', stage: 's3', cat: 'tuntian', lv: '10~12章·屯田', title: '中期屯田：主石辅木，禁屯铜', detailPaid: '屯10~11级石场为主，缺粮补1~2次。', detailFree: '全屯10~11级短板石/木。', subs: ['屯10~11级石场/林场'] },
 
-    // 阶段四：第 13~14 章 (11~12本 · 36~40级)
-    { id: 'c13_land', stage: 's4', cat: 'land', lv: '13章·36级', title: '36级打内城11级地（需要≥7级军事府）', detail: '二阶骑弓、至少7级军事府、姜维武力≥181就能稳开内城11级地（每块8200经验、每小时产4800资源）。' },
-    { id: 'c13_b11', stage: 's4', cat: 'build', lv: '13章·升11本', title: '升君主殿11级，秒升军事府11级', detail: '先升募兵所10级，木工坊、石作坊、木料仓、石料库、磨坊、粮谷仓、盾兵营、城防、民居升到9级，钱庄升8级，直接冲君主殿11级，落地马上把军事府升到11级。' },
-    { id: 'c13_tech', stage: 's4', cat: 'tech', lv: '13章·科技', title: '拉满二阶科技（共70级），外城凑10000势力', detail: '把二阶弓骑、盾和集火科技全部点满（合计70级，一次性提前过掉14章50级和17章70级任务，同时满足12级地门槛）。外城换成10级（300势力）/11级（320势力）地约32~34块凑够10000势力，顺手过破贼第10章和2队16000兵。' },
-    { id: 'c1314_sweep', stage: 's4', cat: 'sweep', lv: '13~14章·38级', title: '扫荡内城11级地冲38级，再去打内城12级地', detail: '扫荡11级地升到38级；确认二阶科技全满、军事府9~11级、姜维武力≥191再去开内城12级地（每块10500经验）。' },
-    { id: 'c14_b12', stage: 's4', cat: 'build', lv: '14章·升12本', title: '升君主殿12级，秒升军事府12、研学馆3、三阶弓和虎豹骑', detail: '先补募兵所、木工坊、石作坊、木料仓、石料库、磨坊、粮谷仓、弓兵营到11级，骑兵营、盾兵营、城防、民居、钱庄到10级，升君主殿12级；落地马上升军事府12、研学馆3，弓兵营和骑兵营各升12（出三阶兵，直接够13本繁荣度）。' },
-    { id: 'c14_tech', stage: 's4', cat: 'tech', lv: '14章·收尾', title: '过破贼第12章，8块内城地升10级，开始挂三阶军事', detail: '研学馆3级一好，立刻切去挂三阶弓/骑攻防科技；顺手把8块内城地升到10级并通关破贼第12章。' },
+    // 阶段四：第 13~14 章
+    { id: 'c13_land', stage: 's4', cat: 'land', lv: '13章·36级', title: '36级打内城11级地', detail: '二阶骑弓 + ≥7级军事府 + 姜维武力≥181。', subs: ['内城11级地（8200经验/块）'] },
+    { id: 'c13_b11', stage: 's4', cat: 'build', lv: '13章·升11本', title: '升君主殿11级，秒升军事府11级', detail: '', subs: ['募兵所 10级', '木工坊/石作坊/木料仓/石料库/磨坊/粮谷仓 9级', '盾兵营/城防/民居 9级 + 钱庄 8级', '君主殿 11级 + 军事府 11级'] },
+    { id: 'c13_tech', stage: 's4', cat: 'tech', lv: '13章·科技', title: '二阶科技满(70级)，10000势力，16000兵', detail: '提前过14/17章科技门槛，满足12级地前置。', subs: ['二阶弓骑/盾/集火全满（70级）', '外城凑 10000势力（约32~34块）', '破贼第10章 + 2队带兵 16000'] },
+    { id: 'c1314_sweep', stage: 's4', cat: 'sweep', lv: '13~14章·38级', title: '扫荡11级冲38级，打内城12级地', detail: '二阶满 + 9~11级军事府 + 姜维武力≥191。', subs: ['扫荡11级地到 38级', '打内城12级地（10500经验/块）'] },
+    { id: 'c14_b12', stage: 's4', cat: 'build', lv: '14章·升12本', title: '升君主殿12级，军事府12/研学馆3/三阶兵', detail: '出三阶兵后直接够13本繁荣度。', subs: ['募兵所/木工坊/石作坊/木料仓/石料库/磨坊/粮谷仓/弓兵营 11级', '骑兵营/盾兵营/城防/民居/钱庄 10级', '君主殿 12级', '军事府 12级 + 研学馆 3级', '弓兵营 12级 + 骑兵营 12级'] },
+    { id: 'c14_tech', stage: 's4', cat: 'tech', lv: '14章·收尾', title: '破贼12、8块10级内城地、起挂三阶', detail: '', subs: ['切挂三阶弓/骑科技', '8块内城地 10级', '破贼平寇第12章'] },
 
-    // 阶段五：第 15~17 章 (13~15本 · 40~42级)
-    { id: 'c15_sweep', stage: 's5', cat: 'sweep', lv: '15章·扫荡', title: '拉满三阶弓/骑科技（共90级），扫荡12级地冲40级', detail: '把三阶弓兵、骑兵攻防科技点满到累计90级，边扫荡内城12级地升到40级。' },
-    { id: 'c15_land', stage: 's5', cat: 'land', lv: '15章·40级', title: '40级打内城13级地（三阶虎豹骑/三阶弓）', detail: '需要三阶兵、三阶科技全满、姜维武力≥201。过了13级地后，想转阵容可以换贾诩/司马懿打盾盾。' },
-    { id: 'c15_b13', stage: 's5', cat: 'build', lv: '15章·升13本', title: '直接升君主殿13级，升军事府13和校场13（开第4队）', detail: '繁荣度之前已经够了，直接升13本开第4队；外城11级（320势力）/12级（340势力）地占约36~38块凑够12000势力，顺手过破贼第14章和2队18500兵。' },
-    { id: 'c16_b14', stage: 's5', cat: 'build', lv: '16章·升14本', title: '升君主殿14级，外城凑12500势力，8块内城地升11级', detail: '把募兵所、木工坊、石作坊、木料仓、石料库升到13级，磨坊和粮谷仓升到12级，升君主殿14级；把低级外城地翻高1级（每级+20势力）凑够12500势力，顺手过破贼第16章。' },
-    { id: 'c1617_land', stage: 's5', cat: 'land', lv: '16~17章·41级', title: '扫荡13级地冲41级，打14级地，扫荡冲42级开15级地', detail: '先扫荡内城13级地冲41级；需要至少12级军事府、姜维武力≥208去稳开内城14级地（每块15200经验），扫荡到42级就能尝试开15级地（每块17600经验）。' },
-    { id: 'c17_b15', stage: 's5', cat: 'build', lv: '17章·升15本', title: '升君主殿15级，秒升军事府15、研学馆4、弓兵营15和骑兵营15', detail: '先把军事府、募兵所、木工坊、石作坊、木料仓、石料库、磨坊、粮谷仓升14级，三个兵营、城防、钱庄升13级，民居升11级，升完15本立刻点军事府15、研学馆4和四阶弓/骑（直接够16本繁荣度）。' },
-    { id: 'c17_tech', stage: 's5', cat: 'tech', lv: '17章·收尾', title: '过破贼第18章，外城凑够13000势力', detail: '科技之前早就到70级了，外城继续翻占12级（340势力）/13级（360势力）地稳过13000势力。' },
+    // 阶段五：第 15~17 章
+    { id: 'c15_sweep', stage: 's5', cat: 'sweep', lv: '15章·扫荡', title: '三阶弓/骑满(90级)，扫荡12级冲40级', detail: '', subs: ['三阶弓/骑攻防全满（90级）', '扫荡12级地到 40级'] },
+    { id: 'c15_land', stage: 's5', cat: 'land', lv: '15章·40级', title: '40级打内城13级地', detail: '三阶兵 + 三阶满 + 姜维武力≥201；后可转贾诩/司马懿。', subs: ['打内城13级地（12800经验/块）'] },
+    { id: 'c15_b13', stage: 's5', cat: 'build', lv: '15章·升13本', title: '直冲君主殿13级，开第4队', detail: '外城11/12级地320/340势/块。', subs: ['君主殿 13级 + 军事府 13级 + 校场 13级', '外城凑 12000势力（约36~38块）', '破贼第14章 + 2队带兵 18500'] },
+    { id: 'c16_b14', stage: 's5', cat: 'build', lv: '16章·升14本', title: '升君主殿14级，12500势力，8块11级地', detail: '低级外城地翻高1级净增20势。', subs: ['募兵所/木工坊/石作坊/木料仓/石料库 13级', '磨坊/粮谷仓 12级', '君主殿 14级', '8块内城地 11级 + 12500势力 + 破贼16'] },
+    { id: 'c1617_land', stage: 's5', cat: 'land', lv: '16~17章·41级', title: '扫荡13冲41，打14级地，冲42开15', detail: '≥12级军事府 + 姜维武力≥208。', subs: ['扫荡13级地到 41级', '打内城14级地（15200经验/块）', '扫荡14级地到 42级尝试15级地'] },
+    { id: 'c17_b15', stage: 's5', cat: 'build', lv: '17章·升15本', title: '升君主殿15级，军事府15/研学馆4/四阶兵', detail: '直接够16本繁荣度。', subs: ['军事府/募兵所/木工坊/石作坊/木料仓/石料库/磨坊/粮谷仓 14级', '盾兵营/弓兵营/骑兵营/城防/钱庄 13级 + 民居 11级', '君主殿 15级', '军事府 15级 + 研学馆 4级', '弓兵营 15级 + 骑兵营 15级'] },
+    { id: 'c17_tech', stage: 's5', cat: 'tech', lv: '17章·收尾', title: '破贼18、外城13000势力', detail: '科技早已到70级。', subs: ['外城翻占12/13级地至 13000势力', '破贼平寇第18章'] },
 
-    // 阶段六：第 18~20 章 (16~18本 · 冲满收尾)
-    { id: 'c1820_tt', stage: 's6', cat: 'tuntian', lv: '18~20章·屯田', title: '后期屯田：提前攒够君主殿18级和研学馆5级的石料', detailPaid: '【已购屯田令】全部用来屯12~14级资源地，按石头55%、木头45%分配，提前备好君主殿18级要的800万木石和研学馆5级要的460万石料。', detailFree: '【免费令】全部屯当前最高级缺的那种资源；木多石少就升募兵所、石作坊、石料库、校场，石多木少就升木工坊、木料仓、研学馆、城防来平衡库存。' },
-    { id: 'c18_b16', stage: 's6', cat: 'build', lv: '18章·升16本', title: '直接升君主殿16级，外城凑13500势力，8块内城地升12级', detail: '繁荣度已经够了直接点16本；外城换占13级（360势力）/14级（380势力）地达13500势力，顺手过破贼第22章。' },
-    { id: 'c19_b17', stage: 's6', cat: 'build', lv: '19章·升17本', title: '升君主殿17级，外城凑14000势力，8块内城地升13级', detail: '把军事府、募兵所、木工坊、石作坊、木料仓、石料库、磨坊、粮谷仓升16级，盾兵营、城防、民居、钱庄升15级，校场升14级后升17本；外城大概37~40块12~14级地稳过14000势力，顺手过破贼第26章。' },
-    { id: 'c20_b18', stage: 's6', cat: 'build', lv: '20章·升18本', title: '最后补齐繁荣度，升君主殿18级', detail: '把军事府、木工坊、石作坊、木料仓、弓兵营、骑兵营升到17级，盾兵营升16级，校场升15级就能升18本（记得木料仓和石料库至少升到14级，不然装不下800万木石）。' },
-    { id: 'c20_end', stage: 's6', cat: 'tech', lv: '20章·收尾', title: '弓兵营18、研学馆5，用2项一阶辅助把科技补满100级', detail: '最后10级科技千万别硬点昂贵的四阶/五阶军事！随便点2项一阶辅助满5级（每项只要1250木+3750石，合计2500木+7500石）直接秒满100级！顺手过破贼第30章和2队24000兵。' },
+    // 阶段六：第 18~20 章
+    { id: 'c1820_tt', stage: 's6', cat: 'tuntian', lv: '18~20章·屯田', title: '后期屯田：备18本与研学馆5级石料', detailPaid: '全屯12~14级，石55%:木45%。', detailFree: '全屯短板最高级地，动态平衡库存。', subs: ['囤足800万木石（18本）', '囤足460万石料（研学馆5级）'] },
+    { id: 'c18_b16', stage: 's6', cat: 'build', lv: '18章·升16本', title: '直冲君主殿16级，13500势力', detail: '外城13/14级地360/380势/块。', subs: ['君主殿 16级', '8块内城地 12级', '13500势力 + 破贼第22章'] },
+    { id: 'c19_b17', stage: 's6', cat: 'build', lv: '19章·升17本', title: '升君主殿17级，14000势力', detail: '约37~40块外城12~14级地。', subs: ['军事府/募兵所/木工坊/石作坊/木料仓/石料库/磨坊/粮谷仓 16级', '盾兵营/城防/民居/钱庄 15级 + 校场 14级', '君主殿 17级', '8块内城地 13级 + 14000势力 + 破贼26'] },
+    { id: 'c20_b18', stage: 's6', cat: 'build', lv: '20章·升18本', title: '补齐繁荣度升君主殿18级', detail: '木料仓/石料库≥14级，防卡800万木石。', subs: ['军事府/木工坊/石作坊/木料仓/弓兵营/骑兵营 17级', '盾兵营 16级 + 校场 15级', '君主殿 18级'] },
+    { id: 'c20_end', stage: 's6', cat: 'tech', lv: '20章·收尾', title: '弓兵营18、研学馆5、2项一阶辅助满100', detail: '合计2500木+7500石秒满，别点高价军事Ⅳ/Ⅴ。', subs: ['弓兵营 18级 + 研学馆 5级', '2项一阶辅助各5级（凑满100）', '破贼第30章 + 2队带兵 24000'] },
   ];
 
   /* ================= Utilities (Beijing UTC+8) ================= */
@@ -3506,6 +3506,7 @@
       boughtOrder: true,
       checked: {},
       deleted: {},
+      subChecked: {},
       undoStack: [],
       calc: defaultKaihuangCalc(),
       landPlan: defaultKaihuangLandPlan(),
@@ -3516,11 +3517,15 @@
   function normalizeKaihuangRaw(p) {
     const checked = {};
     const deleted = {};
+    const subChecked = {};
     if (p.checked && typeof p.checked === 'object') {
       for (const k of Object.keys(p.checked)) { if (p.checked[k]) checked[k] = true; }
     }
     if (p.deleted && typeof p.deleted === 'object') {
       for (const k of Object.keys(p.deleted)) { if (p.deleted[k]) deleted[k] = true; }
+    }
+    if (p.subChecked && typeof p.subChecked === 'object') {
+      for (const k of Object.keys(p.subChecked)) { if (p.subChecked[k]) subChecked[k] = true; }
     }
     const undoStack = Array.isArray(p.undoStack)
       ? p.undoStack.filter((u) => u && (u.action === 'delete_stage' ? Array.isArray(u.items) : !!u.id)).slice(-40)
@@ -3533,6 +3538,7 @@
       boughtOrder: p.boughtOrder !== false,
       checked,
       deleted,
+      subChecked,
       undoStack,
       calc: mergedCalc,
       landPlan: p.landPlan && typeof p.landPlan === 'object'
@@ -3596,6 +3602,7 @@
           boughtOrder: ks.boughtOrder,
           checked: { ...ks.checked },
           deleted: { ...ks.deleted },
+          subChecked: { ...(ks.subChecked || {}) },
           calc: { ...ks.calc },
           landPlan: { ...ks.landPlan, minLv: { ...(ks.landPlan && ks.landPlan.minLv) } },
           updatedAt: ks.updatedAt,
@@ -3606,6 +3613,26 @@
         }
       }
     } catch {}
+  }
+
+  function khToggleSub(stepId, idx) {
+    const ks = loadKaihuangState();
+    if (!ks.subChecked) ks.subChecked = {};
+    const key = `${stepId}:${idx}`;
+    if (ks.subChecked[key]) delete ks.subChecked[key];
+    else ks.subChecked[key] = true;
+    const step = KAIHUANG_STEPS.find((x) => x.id === stepId);
+    if (step && Array.isArray(step.subs) && step.subs.length > 0 && !ks.checked[stepId]) {
+      const allDone = step.subs.every((_, i) => !!ks.subChecked[`${stepId}:${i}`]);
+      if (allDone) {
+        ks.checked[stepId] = true;
+        ks.undoStack.push({ action: 'check', id: stepId, prev: false });
+        if (ks.undoStack.length > 40) ks.undoStack.shift();
+        showToast('当前任务全部勾完，已进入下一步');
+      }
+    }
+    saveKaihuangState();
+    renderGuideTab();
   }
 
   function khToggleCheck(id) {
@@ -3837,7 +3864,16 @@
               </div>
             </div>
             <div class="kh-current-title">${escHtml(currentStep.title)}</div>
-            <div class="kh-current-detail">${escHtml(currentDetail)}</div>
+            ${currentDetail ? `<div class="kh-current-detail">${escHtml(currentDetail)}</div>` : ''}
+            ${Array.isArray(currentStep.subs) && currentStep.subs.length ? `
+              <div class="kh-sub-list">
+                ${currentStep.subs.map((sub, i) => {
+                  const sk = `${currentStep.id}:${i}`;
+                  const sd = !!(ks.subChecked && ks.subChecked[sk]);
+                  return `<label class="kh-sub-item ${sd ? 'is-sub-done' : ''}"><input type="checkbox" data-substep="${currentStep.id}" data-subidx="${i}" ${sd ? 'checked' : ''} /><span>${escHtml(sub)}</span></label>`;
+                }).join('')}
+              </div>
+            ` : ''}
           </div>
         ` : `<div class="kh-current-card kh-current-done">🎉 全部开荒任务已完成！</div>`}
         <div class="kh-toolbar">
@@ -3854,9 +3890,9 @@
         </div>
         ${guideTeamExpanded ? `
           <div class="kh-team-box">
-            <div><strong>1队（弓主力）</strong>：诸葛亮 + 姜维<span class="kh-dim">(主1技能)</span> + 庞统<span class="kh-dim">(主2技能)</span> · 13级前打<strong>盾/弓</strong>，13级后可转贾诩/司马懿打盾盾。</div>
-            <div><strong>2队（骑副队）</strong>：马超<span class="kh-dim">(主2副1)</span> + 典韦<span class="kh-dim">(主2副1)</span> + 曹操<span class="kh-dim">(主2副1)</span> · 天赋：<strong>伐异 · 埋伏 · 兵势 · 守卫</strong>。</div>
-            <div style="margin-top:3px;"><strong>科技消耗与起挂节奏</strong>：一阶耗<strong>木+石</strong>（弓骑Ⅰ主力4项仅3.6万木+3.6万石，6章建1级研学馆即刻无缝挂）；二/三阶耗<strong>木+石+铜</strong>（二阶军事单满4.5万三资，三阶10万三资），冲关键本/军事府前先保建筑，缺级数用一阶辅助（1250木+3750石/5级）填缝；研学馆本身卡主线升。</div>
+            <div><strong>1队</strong>：诸葛亮 + 姜维(主1) + 庞统(主2) · 13级地后可转贾诩/司马懿</div>
+            <div><strong>2队</strong>：马超/典韦/曹操(主2副1) · 天赋：伐异·埋伏·兵势·守卫</div>
+            <div><strong>科技</strong>：一阶木+石(6章起挂)，二/三阶木+石+铜，收尾点一阶辅助</div>
             <div class="kh-jw-strip">
               <span class="kh-jw-pill">10-11地 ≥181武</span>
               <span class="kh-jw-pill">12地 ≥191武</span>
@@ -3925,7 +3961,6 @@
             <div class="kh-land-res" id="khLandResult"></div>
           </div>
         ` : ''}
-        ${(!guideTeamExpanded && !guideCalcExpanded && !guideLandExpanded) ? `<div class="hint-text" style="margin:0;">首日14:00起产 · 6章解扫荡 · 5章放地省令首屯8级 · <strong>右滑删去</strong>/点击打勾</div>` : ''}
       </div>`;
 
     headerEl.querySelector('#btnKhPaid').onclick = () => { ks.boughtOrder = true; saveKaihuangState(); renderGuideTab(); };
@@ -3938,6 +3973,9 @@
     if (curDoneBtn && currentStep) curDoneBtn.onclick = () => khToggleCheck(currentStep.id);
     const curSkipBtn = headerEl.querySelector('#btnKhCurSkip');
     if (curSkipBtn && currentStep) curSkipBtn.onclick = () => khDeleteItem(currentStep.id);
+    headerEl.querySelectorAll('[data-substep]').forEach((cb) => {
+      cb.onchange = () => khToggleSub(cb.dataset.substep, Number(cb.dataset.subidx));
+    });
 
     if (guideCalcExpanded) {
       const resEl = headerEl.querySelector('#khCalcResult');
