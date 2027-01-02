@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.8.9';
+  const APP_VERSION = '1.9.0';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -368,15 +368,15 @@
     { id: 'c5_tt', stage: 's1', cat: 'tuntian', lv: '5章·省令', title: '第5章屯田任务：先开屯再取消，别浪费令', detailPaid: '【已购屯田令】找块低级地开屯田，任务一跳完成马上放地或取消，把令牌退回来！第一次真屯田留给外城8级地（每小时3900资源）。', detailFree: '【免费令】找块低级地开屯田，任务完成马上放地或取消把令退回来，一个免费令都别浪费在5级地上！' },
 
     // 阶段二：第 6~8 章 (6~8本 · 7~22级；第6章做完解锁扫荡！)
-    { id: 'c6_b6', stage: 's2', cat: 'build', lv: '6章·升6本', title: '升募兵所、校场、弓兵营到5级，升君主殿6级', detail: '把募兵所、校场、弓兵营、木料仓、粮谷仓升到5级，磨坊、木工坊、城防升到4级，直接就能升君主殿6级（全程只要木头，很好凑）。' },
+    { id: 'c6_b6', stage: 's2', cat: 'build', lv: '6章·升6本', title: '升募兵所、校场、弓兵营、骑兵营到5级，升君主殿6级', detail: '把募兵所、校场、弓兵营、骑兵营、木料仓、粮谷仓升到5级，磨坊、木工坊升到4级，直接就能升君主殿6级（实达28.4万≥28万，完全不用点城防）。' },
     { id: 'c6_acad', stage: 's2', cat: 'build', lv: '6章·建研学馆', title: '6本落地秒建：石作坊1级、石料库1级、研学馆1级', detail: '研学馆1级花不了多少资源就能加一大截繁荣度，落地第一时间就建上。' },
     { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2，立刻开始挂一阶弓/骑科技', detail: '注意科技不是只耗一种资源！一阶科技耗木材+石料，弓骑主力4项一共3.6万木+3.6万石，建完研学馆1级就直接无缝挂着。顺手把共鸣升15级、技能总级升20级、打通白波挑战第1章。' },
     { id: 'c6_land', stage: 's2', cat: 'land', lv: '6章·解扫荡', title: '扩建2块5级石场，外城凑够600势力，解锁扫荡', detail: '把2块内城石场升到5级；外城5级地每块100势力，占6块（或者留着4级地混着占）凑够600势力；扫荡内城地1次，正式解锁扫荡！' },
     { id: 'c67_sweep', stage: 's2', cat: 'sweep', lv: '6~7章·扫荡', title: '扫荡内城5级地冲到11级', detail: '扫荡解锁了！直接扫荡内城5级地升到11级，等7本和7级校场出来再开6级地。' },
-    { id: 'c7_b7', stage: 's2', cat: 'build', lv: '7章·升7本', title: '升君主殿7级，秒升校场7级（每队3人满编）', detail: '先升石料库5级、石作坊4级、骑兵营5级、盾兵营5级，够繁荣度就升君主殿7级，落地秒升校场7级解锁每队第3个位置（共6个武将，全队共鸣等级同步）。' },
+    { id: 'c7_b7', stage: 's2', cat: 'build', lv: '7章·升7本', title: '升君主殿7级，秒升校场7级（每队3人满编）', detail: '先升石料库5级、石作坊4级、盾兵营5级，够繁荣度就升君主殿7级，落地秒升校场7级解锁每队第3个位置（共6个武将，全队共鸣等级同步）。' },
     { id: 'c7_tech', stage: 's2', cat: 'tech', lv: '7章·主线', title: '共鸣升18级，技能总级40，打通破贼第3章', detail: '把这些日常养成顺手点掉，准备开6级地。' },
     { id: 'c78_land', stage: 's2', cat: 'land', lv: '7~8章·11→15级', title: '11级打6级地（外城凑1500势力），15级打内城7级铜矿', detail: '3人满编后11级去打内城6级地（顺手扩1块6级地），外城6级地每块150势力、占约10块凑够1500势力过7章；扫荡6级冲到15级，马上去打内城7级铜矿（完成8章任务），顺便占几块外城7级地（每块200势力）。' },
-    { id: 'c8_b8', stage: 's2', cat: 'build', lv: '8章·升8本', title: '升君主殿8级，落地建民居1、钱庄1、军事府4级', detail: '把募兵所、木料仓、石料库、粮谷仓升到7级，弓兵营、骑兵营升7级，盾兵营、木工坊、石作坊、磨坊、城防升6级后升君主殿8级；落地先建民居1、钱庄1，再把军事府冲到4级（多带1800兵）。' },
+    { id: 'c8_b8', stage: 's2', cat: 'build', lv: '8章·升8本', title: '升君主殿8级，落地建民居1、钱庄1、军事府4级', detail: '把募兵所、木料仓、石料库、粮谷仓、弓兵营、骑兵营、盾兵营都升到7级，木工坊、石作坊、磨坊升到6级，完全不用点城防就够繁荣度升君主殿8级（实达47.65万≥47.5万）；落地先建民居1、钱庄1，再把军事府冲到4级（多带1800兵）。' },
     { id: 'c8_sweep', stage: 's2', cat: 'sweep', lv: '8章·扫荡7级', title: '扫荡内城7级地冲22级，外城凑2500势力，2队8500兵', detail: '15级打过7级地后直接扫荡7级地（每块2300经验）冲到22级；外城7级地每块200势力，占约13块（或6/7级混占）凑够2500势力，靠军事府4级完成2队8500兵。' },
 
     // 阶段三：第 9~12 章 (8~10本 · 22~36级)
@@ -1782,6 +1782,7 @@
           ledger = prevBackup;
           throw new Error('本机存储写入失败，已回滚');
         }
+        adoptRemoteKaihuang(remote);
         syncCfg.lastSyncedRev = rRev;
         syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
         syncCfg.lastError = '';
@@ -1820,6 +1821,7 @@
             ledger = prevBackup;
             throw new Error('本机存储写入失败，已回滚');
           }
+          adoptRemoteKaihuang(remote);
           syncCfg.lastSyncedRev = rRev;
           syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
           syncCfg.lastError = '';
@@ -3507,55 +3509,102 @@
       undoStack: [],
       calc: defaultKaihuangCalc(),
       landPlan: defaultKaihuangLandPlan(),
+      updatedAt: 0,
     };
+  }
+
+  function normalizeKaihuangRaw(p) {
+    const checked = {};
+    const deleted = {};
+    if (p.checked && typeof p.checked === 'object') {
+      for (const k of Object.keys(p.checked)) { if (p.checked[k]) checked[k] = true; }
+    }
+    if (p.deleted && typeof p.deleted === 'object') {
+      for (const k of Object.keys(p.deleted)) { if (p.deleted[k]) deleted[k] = true; }
+    }
+    const undoStack = Array.isArray(p.undoStack)
+      ? p.undoStack.filter((u) => u && (u.action === 'delete_stage' ? Array.isArray(u.items) : !!u.id)).slice(-40)
+      : [];
+    const mergedCalc = p.calc && typeof p.calc === 'object' ? { ...defaultKaihuangCalc(), ...p.calc } : defaultKaihuangCalc();
+    if (p.calc && !p.calc.useContribShop && Number(p.calc.contribPts) === 14000) {
+      mergedCalc.contribPts = 16000;
+    }
+    return {
+      boughtOrder: p.boughtOrder !== false,
+      checked,
+      deleted,
+      undoStack,
+      calc: mergedCalc,
+      landPlan: p.landPlan && typeof p.landPlan === 'object'
+        ? {
+            ...defaultKaihuangLandPlan(),
+            ...p.landPlan,
+            minLv: normalizeLandMinLv(p.landPlan.minLv),
+          }
+        : defaultKaihuangLandPlan(),
+      updatedAt: Number(p.updatedAt) || 0,
+    };
+  }
+
+  function adoptRemoteKaihuang(remoteLedger) {
+    if (!remoteLedger || !remoteLedger.kaihuang || typeof remoteLedger.kaihuang !== 'object') return;
+    const remoteTs = Number(remoteLedger.kaihuang.updatedAt) || 0;
+    const cur = loadKaihuangState();
+    if (remoteTs > (Number(cur.updatedAt) || 0)) {
+      kaihuangState = normalizeKaihuangRaw(remoteLedger.kaihuang);
+      try {
+        localStorage.setItem(KAIHUANG_STORAGE_KEY, JSON.stringify(kaihuangState));
+      } catch {}
+      dirtyTabs.guide = true;
+    }
   }
 
   function loadKaihuangState() {
     if (kaihuangState) return kaihuangState;
+    let localObj = null;
     try {
       const raw = localStorage.getItem(KAIHUANG_STORAGE_KEY);
       if (raw) {
         const p = JSON.parse(raw);
-        if (p && typeof p === 'object') {
-          const validIds = new Set(KAIHUANG_STEPS.map((x) => x.id));
-          const checked = {};
-          const deleted = {};
-          if (p.checked && typeof p.checked === 'object') {
-            for (const k of Object.keys(p.checked)) { if (validIds.has(k) && p.checked[k]) checked[k] = true; }
-          }
-          if (p.deleted && typeof p.deleted === 'object') {
-            for (const k of Object.keys(p.deleted)) { if (validIds.has(k) && p.deleted[k]) deleted[k] = true; }
-          }
-          const undoStack = Array.isArray(p.undoStack) ? p.undoStack.filter((u) => u && validIds.has(u.id)).slice(-40) : [];
-          const mergedCalc = p.calc && typeof p.calc === 'object' ? { ...defaultKaihuangCalc(), ...p.calc } : defaultKaihuangCalc();
-          if (p.calc && !p.calc.useContribShop && Number(p.calc.contribPts) === 14000) {
-            mergedCalc.contribPts = 16000;
-          }
-          kaihuangState = {
-            boughtOrder: p.boughtOrder !== false,
-            checked,
-            deleted,
-            undoStack,
-            calc: mergedCalc,
-            landPlan: p.landPlan && typeof p.landPlan === 'object'
-              ? {
-                  ...defaultKaihuangLandPlan(),
-                  ...p.landPlan,
-                  minLv: normalizeLandMinLv(p.landPlan.minLv),
-                }
-              : defaultKaihuangLandPlan(),
-          };
-          return kaihuangState;
-        }
+        if (p && typeof p === 'object') localObj = normalizeKaihuangRaw(p);
       }
     } catch {}
-    kaihuangState = defaultKaihuangState();
+    let remoteObj = null;
+    try {
+      if (ledger && ledger.kaihuang && typeof ledger.kaihuang === 'object') {
+        remoteObj = normalizeKaihuangRaw(ledger.kaihuang);
+      }
+    } catch {}
+    if (remoteObj && (!localObj || remoteObj.updatedAt > localObj.updatedAt)) {
+      kaihuangState = remoteObj;
+      try { localStorage.setItem(KAIHUANG_STORAGE_KEY, JSON.stringify(kaihuangState)); } catch {}
+      return kaihuangState;
+    }
+    kaihuangState = localObj || defaultKaihuangState();
     return kaihuangState;
   }
 
   function saveKaihuangState() {
+    const ks = loadKaihuangState();
+    ks.updatedAt = Date.now();
     try {
-      localStorage.setItem(KAIHUANG_STORAGE_KEY, JSON.stringify(loadKaihuangState()));
+      localStorage.setItem(KAIHUANG_STORAGE_KEY, JSON.stringify(ks));
+    } catch {}
+    try {
+      if (ledger && typeof ledger === 'object') {
+        ledger.kaihuang = {
+          boughtOrder: ks.boughtOrder,
+          checked: { ...ks.checked },
+          deleted: { ...ks.deleted },
+          calc: { ...ks.calc },
+          landPlan: { ...ks.landPlan, minLv: { ...(ks.landPlan && ks.landPlan.minLv) } },
+          updatedAt: ks.updatedAt,
+        };
+        persistLedger();
+        if (typeof isSyncConfigured === 'function' && isSyncConfigured() && syncCfg && syncCfg.autoSync) {
+          scheduleSyncPush();
+        }
+      }
     } catch {}
   }
 
@@ -3584,11 +3633,34 @@
     showToast('已划掉并自动标为完成，可点顶部「撤销」恢复');
   }
 
+  function khDeleteStage(stageId) {
+    const ks = loadKaihuangState();
+    const targets = KAIHUANG_STEPS.filter((it) => it.stage === stageId && !ks.deleted[it.id]);
+    if (!targets.length) return;
+    const items = targets.map((it) => ({ id: it.id, prevChecked: !!ks.checked[it.id] }));
+    for (const it of targets) {
+      ks.deleted[it.id] = true;
+      ks.checked[it.id] = true;
+    }
+    ks.undoStack.push({ action: 'delete_stage', stageId, items });
+    if (ks.undoStack.length > 40) ks.undoStack.shift();
+    saveKaihuangState();
+    renderGuideTab();
+    showToast(`已划掉整个阶段（${targets.length}项）并标为完成，可点「撤销」恢复`);
+  }
+
   function khUndo() {
     const ks = loadKaihuangState();
     const last = ks.undoStack.pop();
     if (!last) return;
-    if (last.action === 'delete') {
+    if (last.action === 'delete_stage' && Array.isArray(last.items)) {
+      for (const it of last.items) {
+        delete ks.deleted[it.id];
+        if (it.prevChecked) ks.checked[it.id] = true;
+        else delete ks.checked[it.id];
+      }
+      showToast(`已恢复整个阶段（${last.items.length}项）`);
+    } else if (last.action === 'delete') {
       delete ks.deleted[last.id];
       if (last.prevChecked) ks.checked[last.id] = true;
       else delete ks.checked[last.id];
@@ -4028,7 +4100,7 @@
       const stageItems = filtered.filter((it) => it.stage === st.id);
       if (!stageItems.length) continue;
       const stageDone = stageItems.filter((it) => ks.checked[it.id]).length;
-      html += `<div class="kh-stage-head"><span>${escHtml(st.title)}</span><span class="kh-stage-count">${stageDone}/${stageItems.length}</span></div>`;
+      html += `<div class="kh-stage-head"><span>${escHtml(st.title)}</span><div class="kh-stage-right"><span class="kh-stage-count">${stageDone}/${stageItems.length}</span><button type="button" class="mini-btn kh-stage-del" data-delstage="${st.id}">划掉本阶段</button></div></div>`;
       for (const it of stageItems) {
         const done = !!ks.checked[it.id];
         const detail = it.cat === 'tuntian' ? (ks.boughtOrder ? it.detailPaid : it.detailFree) : it.detail;
@@ -4053,6 +4125,9 @@
     listEl.querySelectorAll('.kh-item-wrap').forEach((wrapEl) => {
       const fgEl = wrapEl.querySelector('.kh-item-fg');
       if (fgEl) bindSwipeDelete(wrapEl, fgEl, wrapEl.dataset.khwrap);
+    });
+    listEl.querySelectorAll('[data-delstage]').forEach((btn) => {
+      btn.onclick = () => khDeleteStage(btn.dataset.delstage);
     });
   }
 

@@ -649,6 +649,18 @@ html, body {
   font-variant-numeric: tabular-nums;
 }
 
+.kh-stage-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.kh-stage-del {
+  padding: 2px 6px;
+  font-size: 10px;
+}
+
 .kh-item-wrap {
   position: relative;
   overflow: hidden;
