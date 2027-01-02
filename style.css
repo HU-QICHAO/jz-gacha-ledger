@@ -846,7 +846,7 @@ html, body {
 /* Portrait Hero Header */
 .hero-stage {
   display: grid;
-  grid-template-columns: 94px 1fr;
+  grid-template-columns: 95px 1fr;
   gap: 9px;
   align-items: stretch;
   margin-bottom: 6px;
@@ -854,82 +854,36 @@ html, body {
 
 .portrait-frame {
   position: relative;
-  width: 94px;
+  isolation: isolate;
+  width: 95px;
   height: 150px;
-  border-radius: 6px;
+  border-radius: 2px;
   overflow: visible;
-  border: 1.5px solid #bfa054;
-  background: #141923;
+  border: none;
+  background: #14120e;
   flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
 }
 
-.portrait-img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  display: block;
-}
-
-.portrait-overlay {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 20px 6px 6px;
-  background: linear-gradient(180deg, rgba(10, 12, 18, 0) 0%, rgba(10, 12, 18, 0.9) 100%);
-  text-align: center;
-}
-
-.portrait-name {
-  font-size: 13px;
-  font-weight: 800;
-  color: #fff;
-  line-height: 1.15;
-}
-
-.portrait-sub {
-  font-size: 9.5px;
-  color: var(--gold);
-  margin-top: 2px;
-}
-
-.portrait-max-badge {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  font-size: 9.5px;
-  font-weight: 800;
-  color: #fff4d6;
-  background: linear-gradient(135deg, #d9381e, #f59e0b);
-  border: 1px solid rgba(255, 224, 150, 0.85);
-  border-radius: 999px;
-  padding: 1px 6px;
-  box-shadow: 0 0 8px rgba(255, 110, 20, 0.8);
-  z-index: 3;
-  display: none;
-}
-
-/* ===== v1.6.0 Real e10273011 Golden Burning Card Frame ===== */
+/* ===== v1.6.1 1:1 In-Game Card_l Replica & e10273011 Golden Burning Aura ===== */
 .hero-list.hero-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: 8px;
-  row-gap: 14px;
-  padding-top: 9px;
+  gap: 8px;
+  padding-top: 2px;
 }
 
 .hero-card {
   position: relative;
   isolation: isolate;
-  aspect-ratio: 184 / 294;
-  border-radius: 5px;
+  aspect-ratio: 190 / 300;
+  border-radius: 2px;
   overflow: visible;
-  border: 1.5px solid #bfa054;
-  background: #14171f;
+  border: none;
+  background: #14120e;
   cursor: pointer;
   user-select: none;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 232, 165, 0.22);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
 }
 
 .hero-card:active {
@@ -942,130 +896,200 @@ html, body {
   height: 100%;
   border-radius: inherit;
   overflow: hidden;
+  container-type: inline-size;
 }
 
-.hero-card.unowned .hcard-img {
-  filter: grayscale(0.72) brightness(0.62);
+.ig-portrait,
+.ig-frame,
+.ig-fac-ribbon,
+.ig-fac-crest,
+.ig-season {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
 }
 
-.hcard-img {
-  width: 100%;
-  height: 100%;
+.ig-portrait {
+  left: 1.58%;
+  top: 1.00%;
+  width: 96.84%;
+  height: 98.00%;
   object-fit: cover;
   object-position: center top;
-  display: block;
+  z-index: 1;
 }
 
-.hcard-tl {
-  position: absolute;
-  top: 4px;
-  left: 4px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
+.hero-card.unowned .ig-portrait {
+  filter: grayscale(0.75) brightness(0.58);
+}
+
+.ig-frame {
+  left: 0;
+  top: -0.33%;
+  width: 100%;
+  height: 100.67%;
   z-index: 3;
 }
 
-.hcard-fac {
-  display: inline-flex;
+.ig-fac-ribbon {
+  left: 2.11%;
+  top: 1.00%;
+  width: 13.68%;
+  height: 17.33%;
+  z-index: 5;
+}
+
+.ig-fac-crest {
+  left: 2.63%;
+  top: 3.00%;
+  width: 12.63%;
+  height: 10.67%;
+  object-fit: contain;
+  z-index: 6;
+}
+
+.ig-season {
+  left: 2.63%;
+  top: 19.67%;
+  width: 14.74%;
+  height: 12.00%;
+  object-fit: contain;
+  object-position: left top;
+  z-index: 6;
+}
+
+.ig-slots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.ig-slot-row {
+  position: absolute;
+  left: 62.11%;
+  width: 34.21%;
+  height: 10.33%;
+}
+
+.ig-slot-wp { top: 60.00%; }
+.ig-slot-bk { top: 70.33%; }
+
+.ig-slot-row.is-locked {
+  opacity: 0.36;
+  filter: grayscale(0.85);
+}
+
+.ig-slot-row.is-unowned {
+  opacity: 0.48;
+}
+
+.ig-slot-row img {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+}
+
+.ig-slot-bg {
+  left: 4.62%;
+  top: 16.13%;
+  width: 92.31%;
+  height: 70.97%;
+}
+
+.ig-slot-ico.wp {
+  left: 23.08%;
+  top: 12.90%;
+  width: 24.62%;
+  height: 70.97%;
+  object-fit: contain;
+}
+
+.ig-slot-ico.bk {
+  left: 23.08%;
+  top: 16.13%;
+  width: 24.62%;
+  height: 70.97%;
+  object-fit: contain;
+}
+
+.ig-sock-base,
+.ig-sock-star {
+  left: 56.92%;
+  top: 0%;
+  width: 46.15%;
+  height: 96.77%;
+  object-fit: contain;
+}
+
+.ig-wupo-track {
+  left: 4.62%;
+  top: 80.65%;
+  width: 92.31%;
+  height: 19.35%;
+}
+
+.ig-wupo-bar {
+  top: 83.87%;
+  width: 27.69%;
+  height: 12.90%;
+}
+
+.ig-wupo-bar.b1 { left: 7.69%; }
+.ig-wupo-bar.b2 { left: 36.92%; }
+.ig-wupo-bar.b3 { left: 66.15%; }
+
+.ig-stars {
+  position: absolute;
+  left: 2.11%;
+  width: 95.79%;
+  top: 79.47%;
+  height: 8.40%;
+  display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  font-size: 11.5px;
-  font-weight: 800;
-  color: #f9f3e3;
-  border-radius: 2px;
-  border: 1px solid rgba(255, 226, 156, 0.55);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
-}
-.fac-wei { background: linear-gradient(180deg, #3c6ea8, #23436b); }
-.fac-shu { background: linear-gradient(180deg, #4b8f4d, #29522c); }
-.fac-wu  { background: linear-gradient(180deg, #a6413b, #662420); }
-.fac-qun { background: linear-gradient(180deg, #8b7b44, #524724); }
-
-.hcard-season {
-  font-size: 10px;
-  font-weight: 800;
-  font-style: italic;
-  color: #fff2cc;
-  text-shadow: 0 1px 3px #000, 0 0 6px rgba(0, 0, 0, 0.9);
-  line-height: 1;
+  pointer-events: none;
+  z-index: 6;
 }
 
-.hcard-slots {
+.ig-star {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 1;
+  margin: 0 -1.2%;
+  filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.75));
+}
+
+.ig-name {
   position: absolute;
-  right: 4px;
-  bottom: 34px;
+  left: 2%;
+  right: 2%;
+  top: 88.0%;
+  height: 9.2%;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  align-items: flex-end;
-  z-index: 3;
-}
-
-.hslot {
-  font-size: 9.5px;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-size: clamp(9px, 9.6cqw, 15px);
   font-weight: 700;
-  line-height: 1.25;
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: rgba(16, 14, 12, 0.8);
-  border: 1px solid rgba(185, 152, 86, 0.55);
-  color: #d7ccb2;
-  backdrop-filter: blur(2px);
-  font-variant-numeric: tabular-nums;
-}
-
-.hslot.max {
-  border-color: #ffe07d;
-  color: #ffe9a3;
-  background: rgba(74, 48, 12, 0.88);
-  box-shadow: 0 0 6px rgba(255, 196, 65, 0.5);
-}
-
-.hslot.wupo {
-  border-color: rgba(255, 120, 70, 0.72);
-  color: #ffb08a;
-  background: rgba(58, 22, 16, 0.85);
-}
-
-.hcard-footer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 20px 4px 5px;
-  background: linear-gradient(180deg, rgba(10, 9, 8, 0) 0%, rgba(12, 10, 8, 0.78) 55%, rgba(10, 8, 6, 0.95) 100%);
-  text-align: center;
-  z-index: 3;
-}
-
-.hcard-stars {
-  font-size: 10.5px;
-  letter-spacing: 0.5px;
-  line-height: 1.1;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-}
-
-.hcard-stars .st-on { color: #ffd659; }
-.hcard-stars .st-off { color: rgba(170, 162, 148, 0.42); }
-
-.hcard-name {
-  font-size: 11.5px;
-  font-weight: 700;
-  color: #f6e7c2;
-  line-height: 1.2;
-  margin-top: 1px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
+  color: #ffde6f;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  text-shadow: 0 1px 2px #000, 1px 0 1px #000, -1px 0 1px #000, 0 -1px 1px #000;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 6;
 }
 
-/* Real e10273011 Golden Burning Frame Aura (outer bloom + top cap + flowing caustic) */
+.ig-name.is-unowned {
+  color: #b8ad94;
+}
+
+/* Real e10273011 Golden Burning Frame Aura (4-edge symmetric bloom + flowing caustic) */
 @keyframes goldBurnPulse {
   0%, 100% {
     box-shadow:
@@ -1081,23 +1105,11 @@ html, body {
   }
 }
 
-@keyframes goldCapPulse {
-  0%, 100% {
-    opacity: 0.9;
-    box-shadow: 0 0 8px #ffd84d, 0 0 16px rgba(255, 165, 20, 0.78);
-  }
-  50% {
-    opacity: 1;
-    box-shadow: 0 0 12px #fff099, 0 0 24px rgba(255, 188, 38, 0.95);
-  }
-}
-
 @keyframes causticRise {
   from { background-position: 0px 0px; }
   to   { background-position: 0px -192px; }
 }
 
-.burn-top-cap,
 .burn-rim-tex,
 .burn-caustic-flow {
   display: none;
@@ -1107,21 +1119,7 @@ html, body {
 
 .hero-card.is-maxed,
 .portrait-frame.is-maxed {
-  border-color: #ffec8c;
   animation: goldBurnPulse 1.9s ease-in-out infinite;
-}
-
-.hero-card.is-maxed .burn-top-cap,
-.portrait-frame.is-maxed .burn-top-cap {
-  display: block;
-  top: -8px;
-  left: -1px;
-  right: -1px;
-  height: 5px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #e8a428, #fff6b8 28%, #ffe066 50%, #fff6b8 72%, #e8a428);
-  animation: goldCapPulse 1.6s ease-in-out infinite;
-  z-index: 6;
 }
 
 .hero-card.is-maxed .burn-rim-tex,
@@ -1132,7 +1130,7 @@ html, body {
   background-repeat: no-repeat;
   mix-blend-mode: screen;
   opacity: 0.96;
-  z-index: 2;
+  z-index: 4;
 }
 
 .hero-card.is-maxed .burn-caustic-flow,
@@ -1148,16 +1146,7 @@ html, body {
   -webkit-mask-repeat: no-repeat;
   mask-repeat: no-repeat;
   animation: causticRise 3.2s linear infinite;
-  z-index: 2;
-}
-
-.hero-card.is-maxed .hcard-footer,
-.portrait-frame.is-maxed .portrait-overlay {
-  background: linear-gradient(180deg, rgba(255, 190, 40, 0) 0%, rgba(145, 92, 12, 0.56) 50%, rgba(255, 196, 58, 0.48) 100%);
-}
-
-.portrait-frame.is-maxed .portrait-max-badge {
-  display: inline-block;
+  z-index: 4;
 }
 
 .codex-icon-wupo {
@@ -1616,8 +1605,7 @@ html, body {
 /* Responsive & Reduced-Motion Refinements */
 @media (max-width: 390px) {
   .view-area { padding: 8px 9px 14px; }
-  .hero-list.hero-grid { column-gap: 6px; row-gap: 12px; }
-  .hslot { font-size: 9.5px; padding: 1px 3px; }
+  .hero-list.hero-grid { gap: 6px; }
   .hero-card.is-maxed,
   .portrait-frame.is-maxed {
     box-shadow: 0 0 5px rgba(255, 224, 102, 0.88), 0 0 11px rgba(255, 168, 28, 0.56);
@@ -1625,8 +1613,8 @@ html, body {
 }
 
 @media (max-height: 740px) {
-  .hero-stage { grid-template-columns: 84px 1fr; gap: 8px; }
-  .portrait-frame { width: 84px; height: 134px; }
+  .hero-stage { grid-template-columns: 85px 1fr; gap: 8px; }
+  .portrait-frame { width: 85px; height: 134px; }
   .hero-nav-bar { margin-bottom: 5px; }
   .detail-tabs { margin-bottom: 6px; }
 }
@@ -1634,8 +1622,6 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .hero-card.is-maxed,
   .portrait-frame.is-maxed,
-  .hero-card.is-maxed .burn-top-cap,
-  .portrait-frame.is-maxed .burn-top-cap,
   .hero-card.is-maxed .burn-caustic-flow,
   .portrait-frame.is-maxed .burn-caustic-flow {
     animation: none !important;

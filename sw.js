@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'jz-ledger-';
-const CACHE_NAME = `${CACHE_PREFIX}v13`;
+const CACHE_NAME = `${CACHE_PREFIX}v14`;
 const NET_TIMEOUT_MS = 4500;
 const ASSETS = [
   './',
@@ -10,6 +10,31 @@ const ASSETS = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './card_ui/fac_qun.webp',
+  './card_ui/fac_ribbon.webp',
+  './card_ui/fac_shu.webp',
+  './card_ui/fac_wei.webp',
+  './card_ui/fac_wu.webp',
+  './card_ui/frame_orange.webp',
+  './card_ui/ico_bk.webp',
+  './card_ui/ico_wp.webp',
+  './card_ui/season_ex.webp',
+  './card_ui/season_s2.webp',
+  './card_ui/season_s3.webp',
+  './card_ui/slot_bk_bg.webp',
+  './card_ui/slot_wp_bg.webp',
+  './card_ui/slot_wp_bg_act.webp',
+  './card_ui/sock_bk_base.webp',
+  './card_ui/sock_s1.webp',
+  './card_ui/sock_s2.webp',
+  './card_ui/sock_s3.webp',
+  './card_ui/sock_s4.webp',
+  './card_ui/sock_s5.webp',
+  './card_ui/sock_wp_base.webp',
+  './card_ui/star_off.webp',
+  './card_ui/star_on.webp',
+  './card_ui/wupo_bar_bg.webp',
+  './card_ui/wupo_bar_lit.webp',
 ];
 
 self.addEventListener('install', (event) => {

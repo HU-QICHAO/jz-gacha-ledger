@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.6.0';
+  const APP_VERSION = '1.6.1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -876,6 +876,109 @@
     return removedIds.size;
   }
 
+  function getPortraitSrc(heroId) {
+    if (!heroId) return '';
+    if (typeof window !== 'undefined' && window.__EMBEDDED_PORTRAITS__ && window.__EMBEDDED_PORTRAITS__[String(heroId)]) {
+      return window.__EMBEDDED_PORTRAITS__[String(heroId)];
+    }
+    return `./portraits/${heroId}.webp`;
+  }
+
+  function getFxSrc(name) {
+    if (!name) return '';
+    if (typeof window !== 'undefined' && window.__EMBEDDED_FX__ && window.__EMBEDDED_FX__[name]) {
+      return window.__EMBEDDED_FX__[name];
+    }
+    return `./fx/${name}.webp`;
+  }
+
+  function getCardUiSrc(name) {
+    if (!name) return '';
+    if (typeof window !== 'undefined' && window.__EMBEDDED_CARD_UI__ && window.__EMBEDDED_CARD_UI__[name]) {
+      return window.__EMBEDDED_CARD_UI__[name];
+    }
+    return `./card_ui/${name}.webp`;
+  }
+
+  function renderCardSlotsHtml(opts) {
+    const o = opts || {};
+    const owned = o.owned !== false;
+    const hasBook = !!o.hasBook;
+    const bkStar = hasBook ? Math.max(0, Math.min(5, Number(o.bookStar) || 0)) : 0;
+    const hasWeapon = !!o.hasWeapon;
+    const wpStar = hasWeapon ? Math.max(0, Math.min(5, Number(o.weaponStar) || 0)) : 0;
+    const hasWupo = !!o.hasWupo;
+    const wupoLv = hasWupo ? Math.max(0, Math.min(4, Number(o.wupoLevel) || 0)) : 0;
+    const wpBgKey = hasWupo && wupoLv >= 1 ? 'slot_wp_bg_act' : 'slot_wp_bg';
+    const wpTrackHtml = hasWupo && wupoLv >= 2
+      ? `<img class="ig-wupo-track" src="${getCardUiSrc('wupo_bar_bg')}" alt="" />`
+        + (wupoLv >= 2 ? `<img class="ig-wupo-bar b1" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
+        + (wupoLv >= 3 ? `<img class="ig-wupo-bar b2" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
+        + (wupoLv >= 4 ? `<img class="ig-wupo-bar b3" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
+      : '';
+    return `<div class="ig-slot-row ig-slot-wp ${!owned ? 'is-unowned' : ''}">`
+      + `<img class="ig-slot-bg" src="${getCardUiSrc(wpBgKey)}" alt="" />`
+      + `<img class="ig-slot-ico wp" src="${getCardUiSrc('ico_wp')}" alt="" />`
+      + `<img class="ig-sock-base" src="${getCardUiSrc('sock_wp_base')}" alt="" />`
+      + (wpStar >= 1 ? `<img class="ig-sock-star" src="${getCardUiSrc('sock_s' + wpStar)}" alt="" />` : '')
+      + wpTrackHtml
+      + `</div>`
+      + `<div class="ig-slot-row ig-slot-bk ${!hasBook ? 'is-locked' : (!owned ? 'is-unowned' : '')}">`
+      + `<img class="ig-slot-bg" src="${getCardUiSrc('slot_bk_bg')}" alt="" />`
+      + `<img class="ig-slot-ico bk" src="${getCardUiSrc('ico_bk')}" alt="" />`
+      + `<img class="ig-sock-base" src="${getCardUiSrc('sock_bk_base')}" alt="" />`
+      + (bkStar >= 1 ? `<img class="ig-sock-star" src="${getCardUiSrc('sock_s' + bkStar)}" alt="" />` : '')
+      + `</div>`;
+  }
+
+  function renderCardStarsHtml(litStars) {
+    const lit = Math.max(0, Math.min(5, Number(litStars) || 0));
+    let out = '';
+    for (let i = 0; i < 5; i++) {
+      out += `<img class="ig-star" src="${getCardUiSrc(i < lit ? 'star_on' : 'star_off')}" alt="" />`;
+    }
+    return out;
+  }
+
+  function renderInGameCardClipHtml(opts) {
+    const o = opts || {};
+    const facMap = { '魏': 'wei', '蜀': 'shu', '吴': 'wu', '群': 'qun' };
+    const facKey = facMap[o.faction] || 'qun';
+    const season = Number(o.season) || 1;
+    const seasonKey = season === 2 ? 'season_s2' : (season === 3 ? 'season_s3' : (season >= 4 ? 'season_ex' : ''));
+    const owned = o.owned !== false;
+    const litStars = owned ? Math.max(0, Math.min(5, Number(o.bodyStar) || 0)) : 0;
+    const rimSrc = getFxSrc('card_gold_rim');
+    const causticSrc = getFxSrc('gold_caustic');
+    const maskSrc = getFxSrc('card_halo_mask');
+    const causticStyle = `background-image:url('${causticSrc}');-webkit-mask-image:url('${maskSrc}');mask-image:url('${maskSrc}');`;
+    const rimStyle = `background-image:url('${rimSrc}');`;
+    const slotsId = o.isDetail ? ' id="pvCardSlots"' : '';
+    const starsId = o.isDetail ? ' id="pvCardStars"' : '';
+    const safeName = escHtml(o.name || '');
+    const safeFac = escHtml(o.faction || '');
+    return `<div class="hcard-clip">`
+      + `<img class="ig-portrait" src="${getPortraitSrc(o.id)}" alt="${safeName}" ${o.isDetail ? '' : 'loading="lazy" '}onerror="this.style.opacity='0.22'" />`
+      + `<img class="ig-frame" src="${getCardUiSrc('frame_orange')}" alt="" />`
+      + `<div class="burn-rim-tex" style="${rimStyle}"></div>`
+      + `<div class="burn-caustic-flow" style="${causticStyle}"></div>`
+      + `<img class="ig-fac-ribbon" src="${getCardUiSrc('fac_ribbon')}" alt="" />`
+      + `<img class="ig-fac-crest" src="${getCardUiSrc('fac_' + facKey)}" alt="${safeFac}" />`
+      + (seasonKey ? `<img class="ig-season" src="${getCardUiSrc(seasonKey)}" alt="" />` : '')
+      + `<div class="ig-slots"${slotsId}>${renderCardSlotsHtml({
+        owned,
+        hasBook: !!o.hasBook,
+        bookStar: o.bookStar,
+        hasWeapon: !!o.hasWeapon,
+        weaponStar: o.weaponStar,
+        hasWupo: !!o.hasWupo,
+        wupoLevel: o.wupoLevel,
+      })}</div>`
+      + `<div class="ig-stars"${starsId}>${renderCardStarsHtml(litStars)}</div>`
+      + `<div class="ig-name ${!owned ? 'is-unowned' : ''}">${owned ? `50 ${safeName}` : safeName}</div>`
+      + `</div>`;
+  }
+
   // Node.js export for unit tests
   const CoreAPI = {
     SCHEMA_VERSION,
@@ -906,6 +1009,10 @@
     generateBroadcastMd,
     generateDeltaMd,
     describeEventShort,
+    getCardUiSrc,
+    renderCardSlotsHtml,
+    renderCardStarsHtml,
+    renderInGameCardClipHtml,
   };
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = CoreAPI;
@@ -934,22 +1041,6 @@
   let zyMode = uiPref.zyMode || 'pure'; // 'pure' | 'plus10'
   let currentState = null;
   let heroCodex = (typeof window !== 'undefined' && window.__EMBEDDED_HERO_CODEX__) ? window.__EMBEDDED_HERO_CODEX__ : null;
-
-  function getPortraitSrc(heroId) {
-    if (!heroId) return '';
-    if (typeof window !== 'undefined' && window.__EMBEDDED_PORTRAITS__ && window.__EMBEDDED_PORTRAITS__[String(heroId)]) {
-      return window.__EMBEDDED_PORTRAITS__[String(heroId)];
-    }
-    return `./portraits/${heroId}.webp`;
-  }
-
-  function getFxSrc(name) {
-    if (!name) return '';
-    if (typeof window !== 'undefined' && window.__EMBEDDED_FX__ && window.__EMBEDDED_FX__[name]) {
-      return window.__EMBEDDED_FX__[name];
-    }
-    return `./fx/${name}.webp`;
-  }
 
   function getAvatarSrc(heroId) {
     if (!heroId) return '';
@@ -2043,7 +2134,6 @@
     const countBadge = document.getElementById('heroCountBadge');
     if (countBadge) countBadge.textContent = `${list.length}/${s.heroes.length}`;
 
-    const facClsMap = { '魏': 'wei', '蜀': 'shu', '吴': 'wu', '群': 'qun' };
     const heroListEl = document.getElementById('heroList');
     heroListEl.classList.toggle('hero-grid', heroViewMode === 'grid');
 
@@ -2067,46 +2157,27 @@
     }
 
     if (heroViewMode === 'grid') {
-      const rimSrc = getFxSrc('card_gold_rim');
-      const causticSrc = getFxSrc('gold_caustic');
-      const maskSrc = getFxSrc('card_halo_mask');
-      const causticStyle = `background-image:url('${causticSrc}');-webkit-mask-image:url('${maskSrc}');mask-image:url('${maskSrc}');`;
-      const rimStyle = `background-image:url('${rimSrc}');`;
       heroListEl.innerHTML = list.map((h) => {
         const cx = heroCodex && heroCodex[String(h.id)];
         const hasWupo = !!(cx && cx.wupo);
         const maxed = isHeroAllMaxed(h.owned, h.bodyStar, h.hasBook, h.bookStar, !!h.hasWeapon, h.weaponStar || 0);
-        const facCls = facClsMap[h.faction] || 'qun';
-        const litStars = h.owned ? Math.max(0, Math.min(5, Number(h.bodyStar) || 0)) : 0;
-        let starsHtml = '';
-        for (let i = 0; i < 5; i++) {
-          starsHtml += i < litStars ? '<span class="st-on">★</span>' : '<span class="st-off">★</span>';
-        }
-        const seasonTag = cx && cx.season > 1 ? `<span class="hcard-season">S${cx.season}</span>` : '';
-        const wpMax = h.hasWeapon && (h.weaponStar || 0) >= 5;
-        const bkMax = h.hasBook && (h.bookStar || 0) >= 5;
-        const wupoLv = h.wupoLevel || 0;
-        return `<div class="hero-card ${maxed ? 'is-maxed' : ''} ${!h.owned ? 'unowned' : ''}" data-hero="${escHtml(h.name)}">
-          <div class="burn-top-cap"></div>
-          <div class="hcard-clip">
-            <img class="hcard-img" src="${getPortraitSrc(h.id)}" alt="${escHtml(h.name)}" loading="lazy" onerror="this.style.opacity='0.2'" />
-            <div class="burn-rim-tex" style="${rimStyle}"></div>
-            <div class="burn-caustic-flow" style="${causticStyle}"></div>
-            <div class="hcard-tl">
-              <span class="hcard-fac fac-${facCls}">${escHtml(h.faction)}</span>
-              ${seasonTag}
-            </div>
-            <div class="hcard-slots">
-              <span class="hslot ${wpMax ? 'max' : ''}">⚔${h.hasWeapon ? (h.weaponStar || 0) : 0}</span>
-              <span class="hslot ${bkMax ? 'max' : ''}">书${h.hasBook ? h.bookStar : '-'}</span>
-              ${hasWupo && wupoLv > 0 ? `<span class="hslot wupo">魄${wupoLv === 1 ? '激' : wupoLv - 1}</span>` : ''}
-            </div>
-            <div class="hcard-footer">
-              <div class="hcard-stars">${starsHtml}</div>
-              <div class="hcard-name">${escHtml(h.name)}</div>
-            </div>
-          </div>
-        </div>`;
+        return `<div class="hero-card ${maxed ? 'is-maxed' : ''} ${!h.owned ? 'unowned' : ''}" data-hero="${escHtml(h.name)}">`
+          + renderInGameCardClipHtml({
+            id: h.id,
+            name: h.name,
+            faction: h.faction,
+            season: cx ? cx.season : 1,
+            owned: !!h.owned,
+            bodyStar: h.bodyStar,
+            hasBook: !!h.hasBook,
+            bookStar: h.bookStar,
+            hasWeapon: !!h.hasWeapon,
+            weaponStar: h.weaponStar || 0,
+            hasWupo,
+            wupoLevel: h.wupoLevel || 0,
+            isDetail: false,
+          })
+          + `</div>`;
       }).join('');
       heroListEl.querySelectorAll('.hero-card').forEach((el) => {
         el.onclick = () => openHeroDetailModal(el.dataset.hero);
@@ -2420,32 +2491,24 @@
         ? codexItems.map(buildSkillCardHtml).join('')
         : (codexItems.find((x) => x.key === selectedItemKey) ? buildSkillCardHtml(codexItems.find((x) => x.key === selectedItemKey)) : '');
 
-      const facClsMap = { '魏': 'wei', '蜀': 'shu', '吴': 'wu', '群': 'qun' };
-      const pFacCls = facClsMap[cx.belong] || 'qun';
-      const pSeason = cx.season > 1 ? `<span class="hcard-season">S${cx.season}</span>` : '';
-      const rimSrc = getFxSrc('card_gold_rim');
-      const causticSrc = getFxSrc('gold_caustic');
-      const maskSrc = getFxSrc('card_halo_mask');
-      const causticStyle = `background-image:url('${causticSrc}');-webkit-mask-image:url('${maskSrc}');mask-image:url('${maskSrc}');`;
-      const rimStyle = `background-image:url('${rimSrc}');`;
       return `
-        <div class="hero-stage" style="padding-top:6px;">
+        <div class="hero-stage">
           <div class="portrait-frame ${maxed ? 'is-maxed' : ''}" id="pvPortraitFrame">
-            <div class="burn-top-cap"></div>
-            <div class="hcard-clip">
-              <img class="portrait-img" src="${portraitSrc}" alt="${escHtml(h.name)}" onerror="this.style.opacity='0.25'" />
-              <div class="burn-rim-tex" style="${rimStyle}"></div>
-              <div class="burn-caustic-flow" style="${causticStyle}"></div>
-              <div class="hcard-tl">
-                <span class="hcard-fac fac-${pFacCls}">${escHtml(cx.belong)}</span>
-                ${pSeason}
-              </div>
-              <span class="portrait-max-badge">全满</span>
-              <div class="portrait-overlay">
-                <div class="portrait-name">${escHtml(h.name)}</div>
-                <div class="portrait-sub">${escHtml(cx.belong)}·${escHtml(cx.gradientLabel)}</div>
-              </div>
-            </div>
+            ${renderInGameCardClipHtml({
+              id: h.id,
+              name: h.name,
+              faction: cx.belong,
+              season: cx.season,
+              owned: true,
+              bodyStar: pvBody,
+              hasBook: true,
+              bookStar: pvBook,
+              hasWeapon: true,
+              weaponStar: pvWp,
+              hasWupo: !!cx.wupo,
+              wupoLevel: pvWupo,
+              isDetail: true,
+            })}
           </div>
           <div class="hero-stage-info">
             <div class="star-lines">
@@ -2580,6 +2643,20 @@
           const maxed = isHeroAllMaxed(true, pvBody, true, pvBook, true, pvWp);
           const frame = body.querySelector('#pvPortraitFrame');
           if (frame) frame.classList.toggle('is-maxed', maxed);
+          const pvSlots = body.querySelector('#pvCardSlots');
+          if (pvSlots) {
+            pvSlots.innerHTML = renderCardSlotsHtml({
+              owned: true,
+              hasBook: true,
+              bookStar: pvBook,
+              hasWeapon: true,
+              weaponStar: pvWp,
+              hasWupo: !!cx.wupo,
+              wupoLevel: pvWupo,
+            });
+          }
+          const pvStars = body.querySelector('#pvCardStars');
+          if (pvStars) pvStars.innerHTML = renderCardStarsHtml(pvBody);
           const setTxt = (id, v) => { const el = body.querySelector(id); if (el) el.textContent = v; };
           const setHtml = (id, v) => { const el = body.querySelector(id); if (el) el.innerHTML = v; };
           setTxt('#pvBodyVal', `${pvBody}红`);
