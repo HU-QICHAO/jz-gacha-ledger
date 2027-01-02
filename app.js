@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.9.8';
+  const APP_VERSION = '1.9.9';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -18,7 +18,7 @@
   const CUM_CARDS = [0, 1, 2, 4, 6, 9];
   const GOLD_PER_SHARD = 48;
   const GOLD_PER_DAY = 15;
-  const JADE_PER_DAY = 180;
+  const JADE_PER_DAY = 190;
   const EMPEROR_REF = 400;
   const CORE_REF = 60;
   const WISH_REF = 100;
@@ -818,7 +818,7 @@
       }
     }
 
-    // Jade days up to `today` (+180/day after midnight)
+    // Jade days up to `today` (+190/day after midnight)
     const baseJadeIncluded = snap.jadeIncludedOnAsOfDate !== false;
     const jadeDayKeys = Object.keys(jadeDays).sort();
     for (const d of jadeDayKeys) {
@@ -2340,7 +2340,7 @@
         <span class="res-pill">玉 <strong>${s.jade}</strong></span>
         <div style="display:flex;gap:5px;align-items:center;">
           <button type="button" id="btnToggleTodayJade" class="status-toggle ${isJadeOff ? 'off' : 'on'}" style="padding:2px 7px;font-size:10.5px;">
-            ${isJadeOff ? '玉未领(0)' : '玉今日+180'}
+            ${isJadeOff ? '玉未领(0)' : '玉今日+190'}
           </button>
           <button type="button" id="btnQuickCurrency" class="mini-btn">±记元宝/玉</button>
         </div>
@@ -2359,7 +2359,7 @@
       bumpLocalRev();
       persistLedger();
       render();
-      showToast(isJadeOff ? '已记录今日 +180 玉' : '已回退今日 -180 玉');
+      showToast(isJadeOff ? '已记录今日 +190 玉' : '已回退今日 -190 玉');
     };
     document.getElementById('btnQuickCurrency').onclick = () => openCurrencyModal();
 
@@ -4667,7 +4667,7 @@
   function openCurrencyModal() {
     const s = currentState;
     openModal('记录 / 校准 元宝与玉', `
-      <div class="hint-text" style="margin-bottom:8px;">当前：元宝 <strong>${s.yuanbao}</strong> · 玉 <strong>${s.jade}</strong>（玉每天过0点自动+180）</div>
+      <div class="hint-text" style="margin-bottom:8px;">当前：元宝 <strong>${s.yuanbao}</strong> · 玉 <strong>${s.jade}</strong>（玉每天过0点自动+190）</div>
       <div class="pick-grid" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
         <button type="button" class="pick-btn active" data-ckind="yuanbao">元宝</button>
         <button type="button" class="pick-btn" data-ckind="jade">玉</button>
@@ -4686,7 +4686,7 @@
       const noteEl = body.querySelector('#mCurNote');
       const refreshPh = () => {
         valEl.placeholder = mode === 'delta'
-          ? (kind === 'yuanbao' ? '增减元宝，如 +240 或 -1800' : '增减玉，如 +180 或 -6480')
+          ? (kind === 'yuanbao' ? '增减元宝，如 +240 或 -1800' : '增减玉，如 +190 或 -6480')
           : (kind === 'yuanbao' ? `当前元宝总量（现为 ${s.yuanbao}）` : `当前玉总量（现为 ${s.jade}）`);
       };
       body.querySelectorAll('[data-ckind]').forEach((b) => {
@@ -4967,7 +4967,7 @@
           const days = Object.keys(ledger.jadeDays || {}).sort().reverse().slice(0, 14);
           body.innerHTML = days.length ? days.map((d) => {
             const st = ledger.jadeDays[d];
-            return `<div class="field-row"><span>${escHtml(d)}</span><button type="button" class="status-toggle ${st === 'skipped' ? 'off' : 'on'}" data-jday="${escHtml(d)}">${st === 'skipped' ? '未领(0)' : '已计(+180)'}</button></div>`;
+            return `<div class="field-row"><span>${escHtml(d)}</span><button type="button" class="status-toggle ${st === 'skipped' ? 'off' : 'on'}" data-jday="${escHtml(d)}">${st === 'skipped' ? '未领(0)' : '已计(+190)'}</button></div>`;
           }).join('') : '<div class="hint-text">暂无跨日记录</div>';
           body.querySelectorAll('[data-jday]').forEach((b) => {
             b.onclick = () => {
@@ -4982,7 +4982,7 @@
             };
           });
         };
-        openModal('核对近期玉（每天+180，点击切换）', '', renderJadeModal);
+        openModal('核对近期玉（每天+190，点击切换）', '', renderJadeModal);
       };
     }
     const btnAdjCur = document.getElementById('btnAdjustCurrency');
