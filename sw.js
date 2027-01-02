@@ -1,5 +1,6 @@
 const CACHE_PREFIX = 'jz-ledger-';
-const CACHE_NAME = `${CACHE_PREFIX}v12`;
+const CACHE_NAME = `${CACHE_PREFIX}v13`;
+const NET_TIMEOUT_MS = 4500;
 const ASSETS = [
   './',
   './index.html',
@@ -13,46 +14,65 @@ const ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS))
+      .then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
-          .map((k) => caches.delete(k))
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
+
+function fetchWithTimeout(request, ms) {
+  if (typeof AbortController === 'undefined') {
+    return fetch(request, { cache: 'no-store' });
+  }
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), ms);
+  return fetch(request, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(tid));
+}
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
-  // Network-First so updates appear immediately while keeping offline fallback
+  // Network-First with timeout so weak networks fall back to cache quickly
   event.respondWith(
-    fetch(event.request, { cache: 'no-store' })
+    fetchWithTimeout(event.request, NET_TIMEOUT_MS)
       .then((resp) => {
         if (resp && resp.status === 200 && resp.type === 'basic') {
           const copy = resp.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(event.request, copy));
+          event.waitUntil(
+            caches.open(CACHE_NAME)
+              .then((c) => c.put(event.request, copy))
+              .catch(() => {})
+          );
+          return resp;
         }
-        return resp;
+        return caches.open(CACHE_NAME).then((c) => c.match(event.request)).then((cached) => cached || resp);
       })
       .catch(() =>
-        caches.match(event.request).then((cached) => {
-          if (cached) return cached;
-          if (event.request.mode === 'navigate') {
-            return caches.match('./index.html');
-          }
-          return new Response('', { status: 504, statusText: 'Offline' });
-        })
+        caches.open(CACHE_NAME)
+          .then((c) => c.match(event.request))
+          .then((cached) => cached || caches.match(event.request))
+          .then((cached) => {
+            if (cached) return cached;
+            if (event.request.mode === 'navigate') {
+              return caches.open(CACHE_NAME).then((c) => c.match('./index.html'));
+            }
+            return new Response('', { status: 504, statusText: 'Offline' });
+          })
       )
   );
 });

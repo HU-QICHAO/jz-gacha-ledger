@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.5.1';
+  const APP_VERSION = '1.6.0';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -216,6 +216,7 @@
           zhulu: { draws: 0, claimed200: false, claimed300: false, note: '逐鹿300抽' },
         },
         goldContract: 0,
+        goldIncludedOnAsOfDate: false,
         dailyDraws: {},
         boxes: { universalCore: 0, exclusiveBook: {} },
         heroes: [],
@@ -236,15 +237,19 @@
   }
 
   /* ================= Pure Event Replay Engine ================= */
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const SLOT_KEY_RE = /^\d{4}-\d{2}-\d{2}_(00|12)$/;
+  const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,24}$/;
+
   function syncGoldDays(ledger, todayStr) {
     if (!ledger.settings || !ledger.settings.autoGoldEnabled) return [];
     const start = ledger.baseSnapshot.asOfDate;
-    if (!start || start >= todayStr) return [];
+    if (!start || !DATE_RE.test(start) || !DATE_RE.test(todayStr) || start >= todayStr) return [];
     const stop = ledger.settings.stopGoldFromDate || '';
     const added = [];
     let cur = addDaysStr(start, 1);
     let guard = 0;
-    while (cur <= todayStr && guard < 400) {
+    while (cur <= todayStr && guard < 3650) {
       if (stop && cur >= stop) break;
       if (!(cur in ledger.goldDays)) {
         ledger.goldDays[cur] = 'auto';
@@ -262,11 +267,11 @@
     const asOf = (ledger.baseSnapshot && ledger.baseSnapshot.asOf) || '';
     const startDate = (ledger.baseSnapshot && ledger.baseSnapshot.asOfDate) || asOf.slice(0, 10);
     const endDate = (nowDateTimeStr || '').slice(0, 10);
-    if (!startDate || !endDate || startDate > endDate) return [];
+    if (!startDate || !endDate || !DATE_RE.test(startDate) || !DATE_RE.test(endDate) || startDate > endDate) return [];
     const added = [];
     let cur = startDate;
     let guard = 0;
-    while (cur <= endDate && guard < 400) {
+    while (cur <= endDate && guard < 3650) {
       for (const slot of [{ suffix: '00', time: '00:00' }, { suffix: '12', time: '12:00' }]) {
         const slotAt = `${cur} ${slot.time}`;
         if (slotAt > asOf && slotAt <= nowDateTimeStr) {
@@ -286,37 +291,68 @@
   function applyDropToHero(heroMap, heroName, part, amount, autoUpgrade, isFullCard) {
     const h = heroMap[heroName];
     if (!h) return false;
+    const addAmt = Math.max(0, Number(amount) || 0);
     let unlocked = false;
     if (part === 'body') {
+      const total = Math.max(0, Number(h.bodyShards) || 0) + addAmt;
       if (!h.owned) {
-        if (isFullCard || amount >= 10) {
+        if (isFullCard || total >= 10) {
           h.owned = true;
           h.bodyStar = 0;
-          h.bodyShards = Math.max(0, amount - 10);
+          h.bodyShards = Math.max(0, total - 10);
           unlocked = true;
         } else {
-          h.bodyShards += amount;
+          h.bodyShards = total;
         }
       } else {
-        h.bodyShards += amount;
+        h.bodyShards = total;
       }
       if (autoUpgrade) tryUpgradeHeroPart(h, 'body');
     } else if (part === 'book') {
+      const total = Math.max(0, Number(h.bookShards) || 0) + addAmt;
       if (!h.hasBook) {
-        if (isFullCard || amount >= 10) {
+        if (isFullCard || total >= 10) {
           h.hasBook = true;
           h.bookStar = 0;
-          h.bookShards = Math.max(0, amount - 10);
+          h.bookShards = Math.max(0, total - 10);
           unlocked = true;
         } else {
-          h.bookShards += amount;
+          h.bookShards = total;
         }
       } else {
-        h.bookShards += amount;
+        h.bookShards = total;
       }
       if (autoUpgrade) tryUpgradeHeroPart(h, 'book');
     }
     return unlocked;
+  }
+
+  function planBookUpgrade(h, targetStar, boxes, useUniversal, extraBoxName) {
+    if (!h) {
+      return { done: false, rawGap: 0, useUniversalCount: 0, useExclusiveCount: 0, boxCnt: 0, afterBox: 0, needGold: 0 };
+    }
+    const done = !!(h.hasBook && h.bookStar >= targetStar);
+    if (done) {
+      return { done: true, rawGap: 0, useUniversalCount: 0, useExclusiveCount: 0, boxCnt: 0, afterBox: 0, needGold: 0 };
+    }
+    const rawGap = h.hasBook
+      ? shardsNeededTo(h.bookStar, h.bookShards, targetStar)
+      : Math.max(0, 10 - (Number(h.bookShards) || 0)) + shardsNeededTo(0, 0, targetStar);
+    const availUniv = useUniversal ? Math.max(0, (boxes && boxes.universalCore) || 0) : 0;
+    const useUniversalCount = Math.min(availUniv, Math.ceil(rawGap / 10));
+    const remAfterUniv = Math.max(0, rawGap - useUniversalCount * 10);
+    const availExcl = extraBoxName ? Math.max(0, (boxes && boxes.exclusiveBook && boxes.exclusiveBook[extraBoxName]) || 0) : 0;
+    const useExclusiveCount = Math.min(availExcl, Math.ceil(remAfterUniv / 10));
+    const afterBox = Math.max(0, rawGap - useUniversalCount * 10 - useExclusiveCount * 10);
+    return {
+      done: false,
+      rawGap,
+      useUniversalCount,
+      useExclusiveCount,
+      boxCnt: useUniversalCount + useExclusiveCount,
+      afterBox,
+      needGold: afterBox * GOLD_PER_SHARD,
+    };
   }
 
   function computeState(ledger, nowDateOrDateTime) {
@@ -339,47 +375,72 @@
 
     const historyDrops = (snap.historyDrops || []).slice();
 
-    // Gold days strictly after baseSnapshot.asOfDate (avoid double counting base date!)
+    // Gold days up to `today` (respecting goldIncludedOnAsOfDate for base date!)
+    const baseGoldIncluded = snap.goldIncludedOnAsOfDate !== false;
     const goldDayKeys = Object.keys(goldDays).sort();
     for (const d of goldDayKeys) {
+      if (!DATE_RE.test(d) || d > today) continue;
+      const st = goldDays[d];
       if (d > snap.asOfDate) {
-        const st = goldDays[d];
         if (st === 'auto' || st === 'confirmed') gold += GOLD_PER_DAY;
       } else if (d === snap.asOfDate) {
-        // Base snapshot already includes today's +15; if marked skipped, deduct 15!
-        if (goldDays[d] === 'skipped') gold -= GOLD_PER_DAY;
+        if (baseGoldIncluded) {
+          if (st === 'skipped') gold -= GOLD_PER_DAY;
+        } else {
+          if (st === 'auto' || st === 'confirmed') gold += GOLD_PER_DAY;
+        }
       }
     }
 
-    // Build chronological timeline merging real events + active 00:00 / 12:00 auto-draw slots
-    const timeline = events.map((ev, idx) => ({ ...ev, _origIdx: idx }));
+    // Build chronological timeline: anchor batchId drops to their parent draw timestamp so cross-noon/midnight drops never swallow auto +2
+    const parentDrawMap = {};
+    events.forEach((ev, idx) => {
+      if (ev && ev.type === 'draw' && ev.id) {
+        parentDrawMap[ev.id] = { at: ev.at || '', origIdx: idx };
+      }
+    });
+
+    const timeline = [];
+    events.forEach((ev, idx) => {
+      if (!ev) return;
+      let sortAt = ev.at || '';
+      let sortIdx = idx;
+      if (ev.type === 'drop' && ev.batchId && parentDrawMap[ev.batchId]) {
+        sortAt = parentDrawMap[ev.batchId].at;
+        sortIdx = parentDrawMap[ev.batchId].origIdx + 0.5;
+      }
+      if (sortAt && sortAt > nowDt) return;
+      timeline.push({ ...ev, _sortAt: sortAt, _origIdx: sortIdx });
+    });
+
     const baseAsOf = snap.asOf || '';
     for (const key of Object.keys(autoDrawSlots)) {
+      if (!SLOT_KEY_RE.test(key)) continue;
       const st = autoDrawSlots[key];
       if (st !== 'auto' && st !== 'confirmed') continue;
       const d = key.slice(0, 10);
       const hh = key.slice(11, 13);
-      if (hh !== '00' && hh !== '12') continue;
       const at = `${d} ${hh}:00`;
-      if (at > baseAsOf) {
+      if (at > baseAsOf && at <= nowDt) {
         timeline.push({
           type: 'draw',
           pool: 'main',
           count: AUTO_FREE_DRAW_COUNT,
           at,
+          _sortAt: at,
           _origIdx: -1,
         });
       }
     }
     timeline.sort((a, b) => {
-      const cmp = (a.at || '').localeCompare(b.at || '');
+      const cmp = (a._sortAt || '').localeCompare(b._sortAt || '');
       if (cmp !== 0) return cmp;
       return a._origIdx - b._origIdx;
     });
 
     // Replay events in chronological order
     for (const ev of timeline) {
-      const evDate = (ev.at || '').slice(0, 10) || today;
+      const evDate = (ev._sortAt || ev.at || '').slice(0, 10) || today;
 
       if (ev.type === 'draw') {
         const n = Math.max(0, Number(ev.count) || 0);
@@ -481,15 +542,19 @@
       } else if (ev.type === 'hero_calibrate') {
         const h = heroMap[ev.hero];
         if (h) {
+          const clampInt = (v, lo, hi) => {
+            const n = Math.floor(Number(v));
+            return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : lo;
+          };
           h.owned = !!ev.owned;
-          h.bodyStar = Math.max(0, Math.min(5, Number(ev.bodyStar) || 0));
-          h.bodyShards = Math.max(0, Number(ev.bodyShards) || 0);
+          h.bodyStar = h.owned ? clampInt(ev.bodyStar, 0, 5) : 0;
+          h.bodyShards = clampInt(ev.bodyShards, 0, 9999);
           h.hasBook = !!ev.hasBook;
-          h.bookStar = Math.max(0, Math.min(5, Number(ev.bookStar) || 0));
-          h.bookShards = Math.max(0, Number(ev.bookShards) || 0);
+          h.bookStar = h.hasBook ? clampInt(ev.bookStar, 0, 5) : 0;
+          h.bookShards = clampInt(ev.bookShards, 0, 9999);
           if (typeof ev.hasWeapon === 'boolean') h.hasWeapon = ev.hasWeapon;
-          if (ev.weaponStar !== undefined) h.weaponStar = Math.max(0, Math.min(5, Number(ev.weaponStar) || 0));
-          if (ev.wupoLevel !== undefined) h.wupoLevel = Math.max(0, Math.min(4, Number(ev.wupoLevel) || 0));
+          if (ev.weaponStar !== undefined) h.weaponStar = h.hasWeapon ? clampInt(ev.weaponStar, 0, 5) : 0;
+          if (ev.wupoLevel !== undefined) h.wupoLevel = clampInt(ev.wupoLevel, 0, 4);
         }
       } else if (ev.type === 'wish_set') {
         pools.wish.pity = ev.pity === null || ev.pity === '' ? null : Math.max(0, Number(ev.pity) || 0);
@@ -541,12 +606,13 @@
     const dragonGapShards = dragons.reduce((s, d) => s + d.gapShards, 0);
     const dragonDoneCount = dragons.filter((d) => d.done).length;
 
-    // Zhou Yu 4->5 book goal (two paths)
+    // Zhou Yu 4->5 book goal (two paths, unified with upgrade queue)
     const zy = heroMap['周瑜'];
-    const zyRawGapShards = zy ? (zy.hasBook ? shardsNeededTo(zy.bookStar, zy.bookShards, 5) : 100) : 0;
-    const zyUnivShards = Math.min(zyRawGapShards, (boxes.universalCore || 0) * 10);
-    const zyNeedShardsPure = Math.max(0, zyRawGapShards - zyUnivShards);
-    const zyNeedGoldPure = zyNeedShardsPure * GOLD_PER_SHARD;
+    const zyPlan = planBookUpgrade(zy, 5, boxes, true, null);
+    const zyRawGapShards = zyPlan.rawGap;
+    const zyUnivShards = Math.min(zyRawGapShards, zyPlan.useUniversalCount * 10);
+    const zyNeedShardsPure = zyPlan.afterBox;
+    const zyNeedGoldPure = zyPlan.needGold;
     const zyGapGoldPure = Math.max(0, zyNeedGoldPure - gold);
     const zyDaysPure = Math.ceil(zyGapGoldPure / GOLD_PER_DAY);
 
@@ -555,33 +621,26 @@
     const zyGapGoldPlus10 = Math.max(0, zyNeedGoldPlus10 - gold);
     const zyDaysPlus10 = Math.ceil(zyGapGoldPlus10 / GOLD_PER_DAY);
 
-    // Upgrade queue
+    // Upgrade queue (uses the same unified planner)
     const queue = DEFAULT_QUEUE.map((q) => {
       const h = heroMap[q.hero];
       if (!h) return null;
-      const done = h.hasBook && h.bookStar >= q.targetStar;
-      const rawGap = h.hasBook ? shardsNeededTo(h.bookStar, h.bookShards, q.targetStar) : 10;
-      const useUniversalCount = q.hero === '周瑜' ? Math.floor(zyUnivShards / 10) : 0;
-      const availExcl = q.extraBoxName ? Math.max(0, boxes.exclusiveBook[q.extraBoxName] || 0) : 0;
-      const useExclusiveCount = Math.min(availExcl, Math.floor(Math.max(0, rawGap - useUniversalCount * 10) / 10));
-      const boxCnt = q.hero === '周瑜' ? useUniversalCount : useExclusiveCount;
-      const afterBox = Math.max(0, rawGap - useUniversalCount * 10 - useExclusiveCount * 10);
-      const needGold = afterBox * GOLD_PER_SHARD;
-      const gapGold = Math.max(0, needGold - gold);
-      const canNow = !done && gold >= needGold;
+      const plan = planBookUpgrade(h, q.targetStar, boxes, q.hero === '周瑜', q.extraBoxName);
+      const gapGold = Math.max(0, plan.needGold - gold);
+      const canNow = !plan.done && gold >= plan.needGold;
       return {
         ...q,
         curStar: h.hasBook ? h.bookStar : 0,
         curShards: h.hasBook ? h.bookShards : 0,
-        rawGap,
-        afterBox,
-        boxCnt,
-        useUniversalCount,
-        useExclusiveCount,
-        needGold,
+        rawGap: plan.rawGap,
+        afterBox: plan.afterBox,
+        boxCnt: plan.boxCnt,
+        useUniversalCount: plan.useUniversalCount,
+        useExclusiveCount: plan.useExclusiveCount,
+        needGold: plan.needGold,
         gapGold,
         days: Math.ceil(gapGold / GOLD_PER_DAY),
-        done,
+        done: plan.done,
         canNow,
         conflictsZhouYu: canNow && q.hero !== '周瑜' && zyGapGoldPure > 0,
       };
@@ -716,6 +775,28 @@
     return lines.join('\n');
   }
 
+  function computeLedgerHash(lgr) {
+    if (!lgr || typeof lgr !== 'object') return '';
+    const canon = {
+      baseSnapshot: lgr.baseSnapshot || null,
+      events: Array.isArray(lgr.events) ? lgr.events : [],
+      goldDays: lgr.goldDays || {},
+      autoDrawSlots: lgr.autoDrawSlots || {},
+      settings: {
+        autoGoldEnabled: !!(lgr.settings && lgr.settings.autoGoldEnabled),
+        autoFreeDrawsEnabled: !(lgr.settings && lgr.settings.autoFreeDrawsEnabled === false),
+        stopGoldFromDate: (lgr.settings && lgr.settings.stopGoldFromDate) || '',
+      },
+    };
+    const s = JSON.stringify(canon);
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0).toString(16).padStart(8, '0');
+  }
+
   function validateLedger(obj) {
     if (!obj || typeof obj !== 'object') return 'JSON 顶层不是对象';
     if (!obj.baseSnapshot || typeof obj.baseSnapshot !== 'object') return '缺少 baseSnapshot';
@@ -723,8 +804,23 @@
     if (!bs.pools || typeof bs.pools !== 'object' || !bs.pools.main) return '缺少 baseSnapshot.pools.main';
     if (!Array.isArray(bs.heroes)) return 'baseSnapshot.heroes 不是数组';
     if (!Array.isArray(obj.events)) return 'events 不是数组';
-    if (typeof bs.pools.main.emperorPity !== 'number' || typeof bs.pools.main.corePity !== 'number') {
-      return '大卡池水位必须是数字';
+    if (typeof bs.pools.main.emperorPity !== 'number' || !Number.isFinite(bs.pools.main.emperorPity) ||
+        typeof bs.pools.main.corePity !== 'number' || !Number.isFinite(bs.pools.main.corePity)) {
+      return '大卡池水位必须是有效数字';
+    }
+    for (const h of bs.heroes) {
+      if (!h || typeof h !== 'object' || typeof h.name !== 'string' || !h.name.trim()) return '武将数据缺少名称';
+      if (h.id !== undefined && h.id !== null && !SAFE_ID_RE.test(String(h.id))) return `武将 ID 非法: ${String(h.id).slice(0, 16)}`;
+    }
+    if (obj.goldDays && typeof obj.goldDays === 'object') {
+      for (const k of Object.keys(obj.goldDays)) {
+        if (!DATE_RE.test(k)) return `goldDays 日期键非法: ${k.slice(0, 16)}`;
+      }
+    }
+    if (obj.autoDrawSlots && typeof obj.autoDrawSlots === 'object') {
+      for (const k of Object.keys(obj.autoDrawSlots)) {
+        if (!SLOT_KEY_RE.test(k)) return `autoDrawSlots 节点键非法: ${k.slice(0, 20)}`;
+      }
     }
     return null;
   }
@@ -747,22 +843,26 @@
     if (!obj.baseSnapshot.boxes || typeof obj.baseSnapshot.boxes !== 'object') obj.baseSnapshot.boxes = { universalCore: 0, exclusiveBook: {} };
     if (!obj.baseSnapshot.boxes.exclusiveBook || typeof obj.baseSnapshot.boxes.exclusiveBook !== 'object') obj.baseSnapshot.boxes.exclusiveBook = {};
     if (!Array.isArray(obj.baseSnapshot.historyDrops)) obj.baseSnapshot.historyDrops = [];
-    if (!obj.syncMeta || typeof obj.syncMeta !== 'object') obj.syncMeta = { rev: 0, updatedAt: '', source: '' };
+    if (!obj.syncMeta || typeof obj.syncMeta !== 'object') obj.syncMeta = { rev: 0, updatedAt: '', source: '', hash: '' };
     if (typeof obj.syncMeta.rev !== 'number' || !Number.isFinite(obj.syncMeta.rev)) obj.syncMeta.rev = 0;
     if (typeof obj.syncMeta.updatedAt !== 'string') obj.syncMeta.updatedAt = '';
     if (typeof obj.syncMeta.source !== 'string') obj.syncMeta.source = '';
+    obj.syncMeta.hash = computeLedgerHash(obj);
     return obj;
   }
 
-  function decideSyncAction(localRev, remoteRev, lastSyncedRev) {
+  function decideSyncAction(localRev, remoteRev, lastSyncedRev, localHash, remoteHash) {
     const l = Number(localRev) || 0;
     const r = Number(remoteRev) || 0;
     const s = Number(lastSyncedRev) || 0;
+    const hashDiff = !!(localHash && remoteHash && localHash !== remoteHash);
+    if (l < s || r < s) return hashDiff ? 'conflict' : (r > l ? 'pull' : (l > r ? 'push' : 'noop'));
     const localDirty = l > s;
     const remoteNew = r > s;
     if (localDirty && remoteNew) return 'conflict';
     if (remoteNew && !localDirty) return 'pull';
     if (localDirty && !remoteNew) return 'push';
+    if (hashDiff) return 'conflict';
     return 'noop';
   }
 
@@ -793,6 +893,8 @@
     shardsNeededTo,
     isHeroAllMaxed,
     calcUpgradeGap,
+    planBookUpgrade,
+    computeLedgerHash,
     createEmptyLedger,
     syncGoldDays,
     syncAutoDrawSlots,
@@ -816,6 +918,9 @@
   let syncState = 'idle'; // idle | syncing | synced | pending | conflict | error
   let syncPushTimer = null;
   let syncInFlight = false;
+  let syncRequeueMode = null;
+  let activeHeroModalName = null;
+  let dirtyTabs = { draw: true, heroes: true, history: true, settings: true };
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
   let activePool = uiPref.pool || 'main';
@@ -882,7 +987,11 @@
       .then((d) => {
         if (d) {
           heroCodex = d;
-          renderHeroesTab();
+          dirtyTabs.heroes = true;
+          if (activeTab === 'heroes') renderHeroesTab();
+          if (activeHeroModalName && !document.getElementById('modalBackdrop').classList.contains('hidden')) {
+            openHeroDetailModal(activeHeroModalName);
+          }
         }
       })
       .catch(() => {});
@@ -945,10 +1054,11 @@
   }
 
   function bumpLocalRev() {
-    if (!ledger.syncMeta || typeof ledger.syncMeta !== 'object') ledger.syncMeta = { rev: 0, updatedAt: '', source: '' };
+    if (!ledger.syncMeta || typeof ledger.syncMeta !== 'object') ledger.syncMeta = { rev: 0, updatedAt: '', source: '', hash: '' };
     ledger.syncMeta.rev = (Number(ledger.syncMeta.rev) || 0) + 1;
     ledger.syncMeta.updatedAt = new Date().toISOString();
     ledger.syncMeta.source = 'mobile-pwa';
+    ledger.syncMeta.hash = computeLedgerHash(ledger);
     if (isSyncConfigured()) {
       syncState = 'pending';
       updateSyncIndicator();
@@ -979,11 +1089,12 @@
     }
     const data = await resp.json();
     const files = data.files || {};
-    const fObj = files[GIST_FILENAME] || Object.values(files)[0];
-    if (!fObj) throw new Error('Gist 中无台账文件');
+    const fObj = files[GIST_FILENAME];
+    if (!fObj) throw new Error(`Gist 中缺少 ${GIST_FILENAME}`);
     let content = fObj.content;
     if (fObj.truncated && fObj.raw_url) {
       const rr = await fetch(fObj.raw_url, { cache: 'no-store' });
+      if (!rr.ok) throw new Error(`拉取大文件失败 HTTP ${rr.status}`);
       content = await rr.text();
     }
     const parsed = JSON.parse(content);
@@ -1032,24 +1143,30 @@
       </div>
     `, (body) => {
       body.querySelector('#mUseRemote').onclick = () => {
-        try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(ledger)); } catch {}
+        const prevBackup = clone(ledger);
+        try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(prevBackup)); } catch {}
         ledger = remoteLedger;
+        if (!persistLedger()) {
+          ledger = prevBackup;
+          showToast('本机存储写入失败，已回滚');
+          return;
+        }
         syncCfg.lastSyncedRev = rRev;
         syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
         syncCfg.lastError = '';
         syncState = 'synced';
         saveSyncCfg();
-        persistLedger();
         closeModal();
         render();
         showToast('已采用云端台账');
       };
       body.querySelector('#mUseLocal').onclick = async () => {
         closeModal();
-        if (!ledger.syncMeta) ledger.syncMeta = { rev: 0, updatedAt: '', source: '' };
+        if (!ledger.syncMeta) ledger.syncMeta = { rev: 0, updatedAt: '', source: '', hash: '' };
         ledger.syncMeta.rev = Math.max(lRev, rRev) + 1;
         ledger.syncMeta.updatedAt = new Date().toISOString();
         ledger.syncMeta.source = 'mobile-conflict-win';
+        ledger.syncMeta.hash = computeLedgerHash(ledger);
         persistLedger();
         await syncWithGist({ mode: 'push', silent: false });
       };
@@ -1063,7 +1180,10 @@
       if (!silent) showToast('请先在设置填入 Gist ID 与 Token');
       return;
     }
-    if (syncInFlight) return;
+    if (syncInFlight) {
+      if (mode === 'push' || mode === 'auto') syncRequeueMode = mode;
+      return;
+    }
     if (navigator.onLine === false) {
       syncState = 'pending';
       updateSyncIndicator();
@@ -1071,68 +1191,89 @@
       return;
     }
     syncInFlight = true;
+    syncRequeueMode = null;
     syncState = 'syncing';
     updateSyncIndicator();
     try {
       const remote = await fetchRemoteGist();
       const lRev = (ledger.syncMeta && ledger.syncMeta.rev) || 0;
       const rRev = (remote.syncMeta && remote.syncMeta.rev) || 0;
+      const lHash = computeLedgerHash(ledger);
+      const rHash = computeLedgerHash(remote);
 
       if (mode === 'pull') {
-        try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(ledger)); } catch {}
+        const prevBackup = clone(ledger);
+        try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(prevBackup)); } catch {}
         ledger = remote;
+        if (!persistLedger()) {
+          ledger = prevBackup;
+          throw new Error('本机存储写入失败，已回滚');
+        }
         syncCfg.lastSyncedRev = rRev;
         syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
         syncCfg.lastError = '';
         syncState = 'synced';
         saveSyncCfg();
-        persistLedger();
         render();
         if (!silent) showToast(`已拉取云端 (r${rRev})`);
       } else if (mode === 'push') {
-        if (!ledger.syncMeta) ledger.syncMeta = { rev: 0, updatedAt: '', source: '' };
+        if (!ledger.syncMeta) ledger.syncMeta = { rev: 0, updatedAt: '', source: '', hash: '' };
         if (ledger.syncMeta.rev <= rRev) {
           ledger.syncMeta.rev = rRev + 1;
           ledger.syncMeta.updatedAt = new Date().toISOString();
           ledger.syncMeta.source = 'mobile-push';
+          ledger.syncMeta.hash = computeLedgerHash(ledger);
           persistLedger();
         }
-        await pushRemoteGist(ledger);
-        syncCfg.lastSyncedRev = ledger.syncMeta.rev;
+        const pushSnap = clone(ledger);
+        const sentRev = pushSnap.syncMeta.rev;
+        await pushRemoteGist(pushSnap);
+        syncCfg.lastSyncedRev = sentRev;
         syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
         syncCfg.lastError = '';
-        syncState = 'synced';
+        const curRevNow = (ledger.syncMeta && ledger.syncMeta.rev) || 0;
+        syncState = curRevNow > sentRev ? 'pending' : 'synced';
         saveSyncCfg();
         updateSyncIndicator();
-        if (!silent) showToast(`已上传云端 (r${ledger.syncMeta.rev})`);
+        if (curRevNow > sentRev && syncCfg.autoSync) scheduleSyncPush();
+        if (!silent) showToast(`已上传云端 (r${sentRev})`);
       } else {
-        const action = decideSyncAction(lRev, rRev, syncCfg.lastSyncedRev);
+        const action = decideSyncAction(lRev, rRev, syncCfg.lastSyncedRev, lHash, rHash);
         if (action === 'pull') {
-          try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(ledger)); } catch {}
+          const prevBackup = clone(ledger);
+          try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(prevBackup)); } catch {}
           ledger = remote;
+          if (!persistLedger()) {
+            ledger = prevBackup;
+            throw new Error('本机存储写入失败，已回滚');
+          }
           syncCfg.lastSyncedRev = rRev;
           syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
           syncCfg.lastError = '';
           syncState = 'synced';
           saveSyncCfg();
-          persistLedger();
           render();
           if (!silent) showToast(`已同步云端最新 (r${rRev})`);
         } else if (action === 'push') {
-          await pushRemoteGist(ledger);
-          syncCfg.lastSyncedRev = lRev;
+          const pushSnap = clone(ledger);
+          const sentRev = (pushSnap.syncMeta && pushSnap.syncMeta.rev) || 0;
+          await pushRemoteGist(pushSnap);
+          syncCfg.lastSyncedRev = sentRev;
           syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
           syncCfg.lastError = '';
-          syncState = 'synced';
+          const curRevNow = (ledger.syncMeta && ledger.syncMeta.rev) || 0;
+          syncState = curRevNow > sentRev ? 'pending' : 'synced';
           saveSyncCfg();
           updateSyncIndicator();
-          if (!silent) showToast(`已上传至云端 (r${lRev})`);
+          if (curRevNow > sentRev && syncCfg.autoSync) scheduleSyncPush();
+          if (!silent) showToast(`已上传至云端 (r${sentRev})`);
         } else if (action === 'conflict') {
           syncState = 'conflict';
           syncCfg.lastError = '';
           updateSyncIndicator();
           openSyncConflictModal(remote);
         } else {
+          syncCfg.lastSyncedRev = Math.max(syncCfg.lastSyncedRev, lRev, rRev);
           syncCfg.lastSyncAt = fmtDateTime(nowBeijing());
           syncCfg.lastError = '';
           syncState = 'synced';
@@ -1149,6 +1290,12 @@
       if (!silent) showToast(`同步失败：${syncCfg.lastError}`);
     } finally {
       syncInFlight = false;
+      if (syncRequeueMode && isSyncConfigured() && syncCfg.autoSync && navigator.onLine !== false) {
+        const nextMode = syncRequeueMode;
+        syncRequeueMode = null;
+        scheduleSyncPush();
+        if (nextMode === 'push') syncWithGist({ mode: 'push', silent: true });
+      }
     }
   }
 
@@ -1176,24 +1323,26 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.baseSnapshot && Array.isArray(parsed.events)) {
-          return parsed;
+        if (!validateLedger(parsed)) {
+          return normalizeLedger(parsed);
         }
       }
     } catch {}
     if (window.__EMBEDDED_INITIAL_LEDGER__) {
-      return clone(window.__EMBEDDED_INITIAL_LEDGER__);
+      return normalizeLedger(window.__EMBEDDED_INITIAL_LEDGER__);
     }
-    return createEmptyLedger();
+    return normalizeLedger(createEmptyLedger());
   }
 
   function persistLedger() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
       const dot = document.getElementById('saveIndicator');
-      if (dot) dot.textContent = '离线已保存';
+      if (dot && !isSyncConfigured()) dot.textContent = '离线已保存';
+      return true;
     } catch (e) {
       showToast('本地存储已满或被禁用，请及时导出 JSON');
+      return false;
     }
   }
 
@@ -1238,12 +1387,23 @@
   function openModal(title, html, onMount) {
     document.getElementById('modalTitle').textContent = title;
     const body = document.getElementById('modalBody');
+    body.ontouchstart = null;
+    body.ontouchend = null;
+    body.ontouchcancel = null;
+    body.scrollTop = 0;
     body.innerHTML = html;
     document.getElementById('modalBackdrop').classList.remove('hidden');
     if (onMount) onMount(body);
   }
 
   function closeModal() {
+    activeHeroModalName = null;
+    const body = document.getElementById('modalBody');
+    if (body) {
+      body.ontouchstart = null;
+      body.ontouchend = null;
+      body.ontouchcancel = null;
+    }
     document.getElementById('modalBackdrop').classList.add('hidden');
   }
 
@@ -1270,6 +1430,13 @@
   }
 
   /* ================= Rendering ================= */
+  function renderActiveTab() {
+    if (activeTab === 'draw') { renderDrawTab(); dirtyTabs.draw = false; }
+    else if (activeTab === 'heroes') { renderHeroesTab(); dirtyTabs.heroes = false; }
+    else if (activeTab === 'history') { renderHistoryTab(); dirtyTabs.history = false; }
+    else if (activeTab === 'settings') { renderSettingsTab(); dirtyTabs.settings = false; }
+  }
+
   function render() {
     const now = nowBeijing();
     const today = fmtDate(now);
@@ -1293,10 +1460,8 @@
     document.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.tab === activeTab));
     document.getElementById('drawDock').classList.toggle('hidden', activeTab !== 'draw');
 
-    renderDrawTab();
-    renderHeroesTab();
-    renderHistoryTab();
-    renderSettingsTab();
+    dirtyTabs = { draw: true, heroes: true, history: true, settings: true };
+    renderActiveTab();
     updateSyncIndicator();
   }
 
@@ -1435,7 +1600,7 @@
         <div>日均 <strong>${s.avg7.toFixed(1)}</strong></div>
       </div>
       <div class="auto-draw-strip">
-        <span>每日免费2抽</span>
+        <span>0点/12点各+2抽</span>
         <div class="auto-draw-pills">${slotPillsHtml}</div>
       </div>`;
     document.querySelectorAll('#drawStatsCard [data-autoslot]').forEach((btn) => {
@@ -1882,6 +2047,25 @@
     const heroListEl = document.getElementById('heroList');
     heroListEl.classList.toggle('hero-grid', heroViewMode === 'grid');
 
+    if (s.heroes.length === 0) {
+      heroListEl.innerHTML = `<div class="empty-roster-card">
+        <div style="margin-bottom:8px;">当前为空白台账模板，尚未导入武将数据</div>
+        <button type="button" class="btn btn-primary" id="btnGoImportFromHeroes" style="padding:7px 14px;font-size:12px;">前往设置导入台账</button>
+      </div>`;
+      const goBtn = document.getElementById('btnGoImportFromHeroes');
+      if (goBtn) goBtn.onclick = () => { activeTab = 'settings'; saveUiPref(); render(); };
+      return;
+    }
+    if (list.length === 0) {
+      heroListEl.innerHTML = `<div class="empty-roster-card">
+        <div style="margin-bottom:8px;">没有符合当前筛选条件的武将</div>
+        <button type="button" class="btn btn-outline" id="btnResetHeroFilters" style="padding:6px 12px;font-size:12px;">重置筛选</button>
+      </div>`;
+      const rstBtn = document.getElementById('btnResetHeroFilters');
+      if (rstBtn) rstBtn.onclick = () => { activeFaction = 'ALL'; activeRoleFilter = 'ALL'; saveUiPref(); renderHeroesTab(); };
+      return;
+    }
+
     if (heroViewMode === 'grid') {
       const rimSrc = getFxSrc('card_gold_rim');
       const causticSrc = getFxSrc('gold_caustic');
@@ -1945,7 +2129,7 @@
           <div class="hero-left">
             ${avatarImgHtml(h.id, h.name, 'hero-avatar')}
             <div style="min-width:0;">
-              <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${h.faction}·${h.tier}</span></div>
+              <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${escHtml(h.faction)}·${escHtml(h.tier)}</span></div>
               <div class="hero-sub">${escHtml(h.team)}${escHtml(gradeTag)}</div>
               ${extraTags.length ? `<div class="hero-tag-row">${extraTags.join('')}</div>` : ''}
             </div>
@@ -2220,8 +2404,6 @@
       const pa = calcPreviewAttrs(cx, pvBody, pvBook);
       const maxed = isHeroAllMaxed(true, pvBody, true, pvBook, true, pvWp);
       const portraitSrc = getPortraitSrc(h.id);
-      const flameSrc = getFxSrc('flame_strip');
-      const emberSrc = getFxSrc('ember_strip');
       const barBtns = codexItems.map((it) => {
         const iconEl = codexIconHtml(
           it.iconKey,
@@ -2483,6 +2665,7 @@
       }
     }
 
+    activeHeroModalName = h.name;
     openModal(`武将详情：${h.name}`, '', renderDetail);
   }
 
@@ -2538,7 +2721,7 @@
       const bd = it.bd;
       return `<div class="hist-item">
         <div>
-          <div class="hist-title">${bd.type === 'emperor' ? '⭐' : '◆'} ${escHtml(bd.hero)}${bd.part === 'body' ? '本体' : '兵书'} <span class="badge ${bd.type === 'emperor' ? 'badge-gold' : 'badge-muted'}">${bd.interval}抽</span></div>
+          <div class="hist-title">${bd.type === 'emperor' ? '⭐' : '◆'} ${escHtml(bd.hero)}${bd.part === 'body' ? '本体' : '兵书'} <span class="badge ${bd.type === 'emperor' ? 'badge-gold' : 'badge-muted'}">${escHtml(bd.interval)}抽</span></div>
           <div class="hist-meta">${escHtml(bd.at)} · ${escHtml(bd.note || '历史归档')}</div>
         </div>
         <span style="font-size:10px;color:var(--muted)">基线</span>
@@ -2633,7 +2816,12 @@
 
     // Sync settings
     document.getElementById('btnSyncSaveAndRun').onclick = () => {
-      syncCfg.gistId = document.getElementById('inputGistId').value.trim();
+      const nextGistId = document.getElementById('inputGistId').value.trim();
+      if (nextGistId !== syncCfg.gistId) {
+        syncCfg.lastSyncedRev = 0;
+        syncCfg.lastSyncAt = '';
+      }
+      syncCfg.gistId = nextGistId;
       syncCfg.token = document.getElementById('inputGistToken').value.trim();
       syncCfg.autoSync = document.getElementById('chkAutoSync').checked;
       syncCfg.lastError = '';
@@ -2718,9 +2906,15 @@
               try {
                 try { localStorage.setItem(STORAGE_KEY + '_prev_bak', JSON.stringify(backup)); } catch {}
                 ledger = incoming;
-                computeState(ledger, fmtDate(nowBeijing()));
+                computeState(ledger, fmtDateTime(nowBeijing()));
+                bumpLocalRev();
+                if (!persistLedger()) {
+                  ledger = backup;
+                  render();
+                  showToast('导入失败：本地存储写入异常，已回滚');
+                  return;
+                }
                 render();
-                persistLedger();
                 closeModal();
                 showToast('导入成功');
               } catch (ex) {
@@ -2752,7 +2946,7 @@
           const st = ledger.autoDrawSlots[k];
           const isSkip = st === 'skipped';
           const lbl = `${k.slice(0, 10)} ${k.slice(11, 13) === '00' ? '00:00' : '12:00'}`;
-          return `<div class="field-row"><span>${lbl}</span><button type="button" class="status-toggle ${isSkip ? 'off' : 'on'}" data-adslot="${k}">${isSkip ? '已回退(0)' : '已计(+2)'}</button></div>`;
+          return `<div class="field-row"><span>${escHtml(lbl)}</span><button type="button" class="status-toggle ${isSkip ? 'off' : 'on'}" data-adslot="${escHtml(k)}">${isSkip ? '已回退(0)' : '已计(+2)'}</button></div>`;
         }).join('') : '<div class="hint-text">暂无基线之后的 0点/12点 自动节点</div>';
         body.querySelectorAll('[data-adslot]').forEach((b) => {
           b.onclick = () => {
@@ -2771,31 +2965,36 @@
 
     document.getElementById('chkAutoGold').onchange = (e) => {
       ledger.settings.autoGoldEnabled = e.target.checked;
+      bumpLocalRev();
       persistLedger();
       render();
     };
     document.getElementById('inputStopGoldDate').onchange = (e) => {
       ledger.settings.stopGoldFromDate = e.target.value;
+      bumpLocalRev();
       persistLedger();
       render();
     };
     document.getElementById('btnManageGoldDays').onclick = () => {
-      const days = Object.keys(ledger.goldDays || {}).sort().reverse().slice(0, 14);
-      openModal('核对近期金契（点击切换）', days.length ? days.map((d) => {
-        const st = ledger.goldDays[d];
-        return `<div class="field-row"><span>${d}</span><button class="status-toggle ${st === 'skipped' ? 'off' : 'on'}" data-gday="${d}">${st === 'skipped' ? '未购(0)' : '已计(+15)'}</button></div>`;
-      }).join('') : '<div class="hint-text">暂无跨日记录</div>', (body) => {
+      const renderGoldModal = (body) => {
+        const days = Object.keys(ledger.goldDays || {}).sort().reverse().slice(0, 14);
+        body.innerHTML = days.length ? days.map((d) => {
+          const st = ledger.goldDays[d];
+          return `<div class="field-row"><span>${escHtml(d)}</span><button type="button" class="status-toggle ${st === 'skipped' ? 'off' : 'on'}" data-gday="${escHtml(d)}">${st === 'skipped' ? '未购(0)' : '已计(+15)'}</button></div>`;
+        }).join('') : '<div class="hint-text">暂无跨日记录</div>';
         body.querySelectorAll('[data-gday]').forEach((b) => {
           b.onclick = () => {
             const d = b.dataset.gday;
             ledger.goldDays[d] = ledger.goldDays[d] === 'skipped' ? 'confirmed' : 'skipped';
+            bumpLocalRev();
             persistLedger();
             render();
-            closeModal();
+            renderGoldModal(body);
             showToast(`${d} 金契状态已更新`);
           };
         });
-      });
+      };
+      openModal('核对近期金契（点击切换）', '', renderGoldModal);
     };
     document.getElementById('btnAdjustGold').onclick = () => {
       openModal('手动修正金契', `
@@ -2818,6 +3017,7 @@
       if (targetWish !== currentState.pools.wish.pity) {
         commitEvent({ type: 'wish_set', pity: targetWish });
       } else {
+        bumpLocalRev();
         persistLedger();
         render();
       }
@@ -2825,7 +3025,8 @@
     };
     document.getElementById('btnResetDemo').onclick = () => {
       if (!confirm('确定恢复为空白模板？请先导出 JSON 备份。')) return;
-      ledger = createEmptyLedger();
+      ledger = normalizeLedger(createEmptyLedger());
+      bumpLocalRev();
       persistLedger();
       render();
       showToast('已恢复空白模板');
@@ -2833,7 +3034,8 @@
     document.getElementById('btnResetInitial').onclick = () => {
       if (!window.__EMBEDDED_INITIAL_LEDGER__) return;
       if (!confirm('确定恢复内置 2027-01-01 初始台账？未导出流水将被清空。')) return;
-      ledger = clone(window.__EMBEDDED_INITIAL_LEDGER__);
+      ledger = normalizeLedger(window.__EMBEDDED_INITIAL_LEDGER__);
+      bumpLocalRev();
       persistLedger();
       render();
       showToast('已恢复内置初始台账');
@@ -2854,6 +3056,9 @@
       if (isSyncConfigured() && syncCfg.autoSync) syncWithGist({ mode: 'auto', silent: true });
     });
     setInterval(() => {
+      const n = nowBeijing();
+      const clk = document.getElementById('clockText');
+      if (clk) clk.textContent = `北京时间 ${fmtDateTime(n).slice(5)}`;
       const curSlot = getCurSlotKey();
       if (curSlot !== lastSeenSlot) { lastSeenSlot = curSlot; render(); }
     }, 60000);
