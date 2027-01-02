@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.9.6';
+  const APP_VERSION = '1.9.7';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -529,7 +529,7 @@
     }
 
     let wpBlueprints = 0;
-    const curHasWp = !!(h && h.hasWeapon);
+    const curHasWp = !!(h && h.hasBook && h.hasWeapon);
     const curWpIdx = curHasWp ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : -1;
     const tgtWpIdx = pvWpHas ? Math.max(0, Math.min(5, Number(pvWp) || 0)) : -1;
     if (tgtWpIdx > curWpIdx) {
@@ -750,7 +750,10 @@
     const autoDrawSlots = ledger.autoDrawSlots || {};
 
     const heroMap = {};
-    for (const h of snap.heroes) heroMap[h.name] = h;
+    for (const h of snap.heroes) {
+      if (!h.hasBook) { h.hasWeapon = false; h.weaponStar = 0; }
+      heroMap[h.name] = h;
+    }
     if (snap.heroes.length > 0) {
       for (const sup of DEFAULT_ROSTER_SUPPLEMENTS) {
         if (!heroMap[sup.name]) {
@@ -852,20 +855,24 @@
         }
       } else if (ev.type === 'drop') {
         const pool = ev.pool || 'main';
-        const isNewDraw = !!ev.addOne;
-        const tail = Math.max(0, Number(ev.tail) || 0);
+        const addDraws = ev.addDraws != null
+          ? Math.max(0, Math.floor(Number(ev.addDraws) || 0))
+          : (ev.addOne ? 1 : 0);
+        const tail = Math.max(0, Math.floor(Number(ev.tail) || 0));
         const hName = ev.hero;
         const part = ev.part || 'book';
         const dropTier = ev.dropTier || 'core';
+        const defaultNote = addDraws > 1
+          ? `共${addDraws}抽·第${Math.max(1, addDraws - tail)}抽出(余${tail})`
+          : (addDraws === 1 ? '新增1抽出货' : `批内出货(余${tail})`);
 
         if (pool === 'main') {
-          if (isNewDraw) {
-            pools.main.emperorPity += 1;
-            pools.main.corePity += 1;
-            dailyDraws[evDate] = (dailyDraws[evDate] || 0) + 1;
+          if (addDraws > 0) {
+            pools.main.emperorPity += addDraws;
+            pools.main.corePity += addDraws;
+            dailyDraws[evDate] = (dailyDraws[evDate] || 0) + addDraws;
           }
           // Exact interval calculation:
-          // If marking an already-counted batch with `tail` draws AFTER the drop:
           //   interval = pity_before_reset - tail
           const empInt = Math.max(1, pools.main.emperorPity - tail);
           const coreInt = Math.max(1, pools.main.corePity - tail);
@@ -873,23 +880,23 @@
             pools.main.lastEmperor = { name: `${hName}${part === 'body' ? '本体' : '兵书'}`, interval: empInt, at: ev.at };
             pools.main.emperorPity = tail;
             pools.main.corePity = tail;
-            historyDrops.push({ at: ev.at, pool: 'main', type: 'emperor', hero: hName, part, interval: empInt, coreInterval: coreInt, note: ev.note || (isNewDraw ? '新增1抽出货' : `批内出货(余${tail})`) });
+            historyDrops.push({ at: ev.at, pool: 'main', type: 'emperor', hero: hName, part, interval: empInt, coreInterval: coreInt, note: ev.note || defaultNote });
           } else {
             pools.main.lastCore = { name: `${hName}${part === 'body' ? '本体' : '兵书'}`, interval: coreInt, at: ev.at };
             pools.main.corePity = tail;
-            historyDrops.push({ at: ev.at, pool: 'main', type: 'core', hero: hName, part, interval: coreInt, note: ev.note || (isNewDraw ? '新增1抽出货' : `批内出货(余${tail})`) });
+            historyDrops.push({ at: ev.at, pool: 'main', type: 'core', hero: hName, part, interval: coreInt, note: ev.note || defaultNote });
           }
         } else if (pool === 'directed') {
-          if (isNewDraw) pools.directed.pity += 1;
+          if (addDraws > 0) pools.directed.pity += addDraws;
           if (ev.resetDirected) pools.directed.pity = tail;
-          historyDrops.push({ at: ev.at, pool: 'directed', type: 'core', hero: hName, part, interval: null, note: ev.note || '定向池出货' });
+          historyDrops.push({ at: ev.at, pool: 'directed', type: 'core', hero: hName, part, interval: null, note: ev.note || (addDraws > 1 ? defaultNote : '定向池出货') });
         } else if (pool === 'wish') {
-          if (isNewDraw) pools.wish.pity = (pools.wish.pity == null ? 0 : pools.wish.pity) + 1;
+          if (addDraws > 0) pools.wish.pity = (pools.wish.pity == null ? 0 : pools.wish.pity) + addDraws;
           if (ev.resetWish) pools.wish.pity = tail;
-          historyDrops.push({ at: ev.at, pool: 'wish', type: dropTier, hero: hName, part, interval: null, note: ev.note || '心愿100出货' });
+          historyDrops.push({ at: ev.at, pool: 'wish', type: dropTier, hero: hName, part, interval: null, note: ev.note || (addDraws > 1 ? defaultNote : '心愿100出货') });
         } else if (pool === 'zhulu') {
-          if (isNewDraw) pools.zhulu.draws += 1;
-          historyDrops.push({ at: ev.at, pool: 'zhulu', type: dropTier, hero: hName, part, interval: null, note: ev.note || '逐鹿池出货' });
+          if (addDraws > 0) pools.zhulu.draws += addDraws;
+          historyDrops.push({ at: ev.at, pool: 'zhulu', type: dropTier, hero: hName, part, interval: null, note: ev.note || (addDraws > 1 ? defaultNote : '逐鹿池出货') });
         }
 
         applyDropToHero(heroMap, hName, part, 10, !!ev.autoUpgrade, true);
@@ -965,8 +972,13 @@
           h.hasBook = !!ev.hasBook;
           h.bookStar = h.hasBook ? clampInt(ev.bookStar, 0, 5) : 0;
           h.bookShards = clampInt(ev.bookShards, 0, 9999);
-          if (typeof ev.hasWeapon === 'boolean') h.hasWeapon = ev.hasWeapon;
-          if (ev.weaponStar !== undefined) h.weaponStar = h.hasWeapon ? clampInt(ev.weaponStar, 0, 5) : 0;
+          if (!h.hasBook) {
+            h.hasWeapon = false;
+            h.weaponStar = 0;
+          } else {
+            if (typeof ev.hasWeapon === 'boolean') h.hasWeapon = ev.hasWeapon;
+            if (ev.weaponStar !== undefined) h.weaponStar = h.hasWeapon ? clampInt(ev.weaponStar, 0, 5) : 0;
+          }
           if (ev.wupoLevel !== undefined) h.wupoLevel = clampInt(ev.wupoLevel, 0, 4);
         }
       } else if (ev.type === 'wish_set') {
@@ -1201,7 +1213,17 @@
     if (!ev) return '';
     const pMap = { main: '大池', directed: '定向', wish: '心愿', zhulu: '逐鹿' };
     if (ev.type === 'draw') return `${pMap[ev.pool] || ''} +${ev.count}`;
-    if (ev.type === 'drop') return `${pMap[ev.pool] || ''} 出${ev.hero}${ev.part === 'body' ? '本体' : '兵书'}${ev.addOne ? '(+1抽)' : ev.tail > 0 ? `(余${ev.tail})` : ''}`;
+    if (ev.type === 'drop') {
+      let suffix = '';
+      if (ev.addDraws > 1) {
+        suffix = `(共${ev.addDraws}抽·第${Math.max(1, ev.addDraws - (ev.tail || 0))}抽出)`;
+      } else if (ev.addDraws === 1 || ev.addOne) {
+        suffix = '(+1抽)';
+      } else if (ev.tail > 0) {
+        suffix = `(余${ev.tail})`;
+      }
+      return `${pMap[ev.pool] || ''} 出${ev.hero}${ev.part === 'body' ? '本体' : '兵书'}${suffix}`;
+    }
     if (ev.type === 'shard') {
       const partLbl = ev.part === 'body' ? '将符' : '残卷';
       const drawPart = ev.addMainDraws ? `(+${ev.addMainDraws}抽)` : '';
@@ -2351,20 +2373,82 @@
       showToast('当前无可选武将，请先导入台账');
       return;
     }
-    const sorted = s.heroes.slice().sort((a, b) => {
+    const sortHeroes = (arr) => arr.slice().sort((a, b) => {
       const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
       const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
       if (ta !== tb) return ta - tb;
       if ((a.tier === '皇') !== (b.tier === '皇')) return a.tier === '皇' ? -1 : 1;
       return b.bodyStar + b.bookStar - (a.bodyStar + a.bookStar);
     });
-    const opts = sorted.map((h) => `<option value="${escHtml(h.name)}" ${h.name === preHero ? 'selected' : ''}>${escHtml(h.name)}（${h.tier === '皇' ? '皇·' : ''}${h.faction}·${h.team}）</option>`).join('');
+
+    // Build box list: stocked exclusive boxes first, then stocked universal core box, then external boxes
+    const boxChoices = [];
+    const exclEntries = Object.entries(s.boxes.exclusiveBook || {})
+      .filter(([hn, v]) => v > 0 && s.heroMap[hn])
+      .sort((a, b) => b[1] - a[1]);
+    for (const [hn, cnt] of exclEntries) {
+      boxChoices.push({
+        id: `excl:${hn}`,
+        label: `📦 ${hn}专属兵书箱（库存 ${cnt}）`,
+        kind: 'exclusive',
+        fixedHero: hn,
+        lockPart: 'book',
+        maxStock: cnt,
+      });
+    }
+    const univCnt = Math.max(0, s.boxes.universalCore || 0);
+    if (univCnt > 0) {
+      boxChoices.push({
+        id: 'univ',
+        label: `📦 通用核心自选箱（库存 ${univCnt}）`,
+        kind: 'universal',
+        heroesFilter: (h) => h.tier !== '皇',
+        lockPart: null,
+        maxStock: univCnt,
+      });
+    }
+    boxChoices.push({
+      id: 'ext_core',
+      label: '🎁 活动核心自选箱（不扣库存）',
+      kind: 'ext_core',
+      heroesFilter: (h) => h.tier !== '皇',
+      lockPart: null,
+      maxStock: 0,
+    });
+    boxChoices.push({
+      id: 'ext_emp',
+      label: '👑 皇将/三皇自选箱（不扣库存）',
+      kind: 'ext_emp',
+      heroesFilter: (h) => h.tier === '皇',
+      lockPart: null,
+      maxStock: 0,
+    });
+
+    let defaultBoxId = boxChoices[0].id;
+    if (preHero && s.heroMap[preHero]) {
+      const ph = s.heroMap[preHero];
+      if (prePart !== 'body' && boxChoices.some((b) => b.id === `excl:${preHero}`)) {
+        defaultBoxId = `excl:${preHero}`;
+      } else if (ph.tier === '皇') {
+        defaultBoxId = 'ext_emp';
+      } else if (univCnt > 0) {
+        defaultBoxId = 'univ';
+      } else {
+        defaultBoxId = 'ext_core';
+      }
+    }
+
+    const boxOptsHtml = boxChoices.map((b) => `<option value="${escHtml(b.id)}" ${b.id === defaultBoxId ? 'selected' : ''}>${escHtml(b.label)}</option>`).join('');
+
     openModal('开启自选箱 / 活动箱', `
-      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择武将</div>
-      <select class="modal-input" id="mBoxHero">${opts}</select>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择要开启的箱子</div>
+      <select class="modal-input" id="mBoxType">${boxOptsHtml}</select>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择对应武将</div>
+      <select class="modal-input" id="mBoxHero"></select>
+      <div class="hint-text" id="mBoxHeroHint" style="margin:-4px 0 8px;display:none;"></div>
       <div class="pick-grid" style="grid-template-columns:1fr 1fr;">
-        <button type="button" class="pick-btn ${prePart !== 'body' ? 'active purple' : ''}" data-bpart="book">兵书（每箱+10残卷）</button>
-        <button type="button" class="pick-btn ${prePart === 'body' ? 'active' : ''}" data-bpart="body">本体（每箱+10将符）</button>
+        <button type="button" class="pick-btn ${prePart !== 'body' ? 'active purple' : ''}" id="mBPartBook" data-bpart="book">兵书（每箱+10残卷）</button>
+        <button type="button" class="pick-btn ${prePart === 'body' ? 'active' : ''}" id="mBPartBody" data-bpart="body">本体（每箱+10将符）</button>
       </div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">开启数量</div>
       <div class="pick-grid" style="grid-template-columns:repeat(3,1fr);">
@@ -2373,8 +2457,7 @@
         <button type="button" class="pick-btn" data-bcnt="3">×3</button>
       </div>
       <input type="number" class="modal-input" id="mBoxCnt" min="1" max="20" value="1" />
-      <div id="mBoxDeductArea" class="box-deduct-panel"></div>
-      <div id="mBoxSummary" class="hint-text" style="margin:6px 0 8px;"></div>
+      <div id="mBoxSummary" class="box-deduct-panel" style="margin:6px 0 8px;font-size:12px;line-height:1.5;"></div>
       <label class="field-row" style="border:none;">
         <span>满碎片时自动解锁/升星</span>
         <input type="checkbox" id="mBoxAutoUp" checked />
@@ -2382,76 +2465,84 @@
       <button class="btn btn-primary btn-full mt-8" id="mBoxConfirm">确认开箱记录</button>
     `, (body) => {
       let part = prePart === 'body' ? 'body' : 'book';
+      const boxSel = body.querySelector('#mBoxType');
       const heroSel = body.querySelector('#mBoxHero');
+      const heroHint = body.querySelector('#mBoxHeroHint');
       const cntInput = body.querySelector('#mBoxCnt');
-      const deductArea = body.querySelector('#mBoxDeductArea');
       const summaryEl = body.querySelector('#mBoxSummary');
+      const btnBook = body.querySelector('#mBPartBook');
+      const btnBody = body.querySelector('#mBPartBody');
 
+      const getBox = () => boxChoices.find((b) => b.id === boxSel.value) || boxChoices[0];
       const getSafeCnt = () => {
         const n = Math.floor(Number(cntInput.value));
         return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : 1;
       };
 
-      const refreshSummary = () => {
-        const hero = heroSel.value;
-        const cnt = getSafeCnt();
-        const exclEl = body.querySelector('#mUseExcl');
-        const univEl = body.querySelector('#mUseUniv');
-        const uExcl = exclEl ? Math.max(0, Math.floor(Number(exclEl.value) || 0)) : 0;
-        const uUniv = univEl ? Math.max(0, Math.floor(Number(univEl.value) || 0)) : 0;
-        const usedTotal = uExcl + uUniv;
-        const extCnt = Math.max(0, cnt - usedTotal);
-        const partLbl = part === 'body' ? '将符' : '残卷';
-        if (usedTotal > cnt) {
-          summaryEl.innerHTML = `<span style="color:var(--red);">扣减总数(${usedTotal})超过开启数量(${cnt})，请调小扣减数</span>`;
-          return;
+      const applyPartUI = (box) => {
+        if (box.lockPart === 'book') {
+          part = 'book';
+          btnBody.disabled = true;
+          btnBook.disabled = false;
+        } else {
+          btnBody.disabled = false;
+          btnBook.disabled = false;
         }
-        const deductTxt = [];
-        if (uExcl > 0) deductTxt.push(`扣专属×${uExcl}`);
-        if (uUniv > 0) deductTxt.push(`扣通用×${uUniv}`);
-        if (extCnt > 0) deductTxt.push(`外部/临时箱×${extCnt}`);
-        summaryEl.innerHTML = `将增加 <strong>${escHtml(hero)}</strong> ${partLbl} <strong>+${cnt * 10}</strong> · ${deductTxt.join(' + ')}`;
+        btnBook.classList.toggle('active', part === 'book');
+        btnBook.classList.toggle('purple', part === 'book');
+        btnBody.classList.toggle('active', part === 'body');
       };
 
-      const refreshDeduct = () => {
+      const refreshSummary = () => {
+        const box = getBox();
         const hero = heroSel.value;
-        const h = s.heroMap[hero];
         const cnt = getSafeCnt();
-        const availExcl = part === 'book' ? Math.max(0, (s.boxes.exclusiveBook && s.boxes.exclusiveBook[hero]) || 0) : 0;
-        const availUniv = h && h.tier !== '皇' ? Math.max(0, s.boxes.universalCore || 0) : 0;
-        if (availExcl === 0 && availUniv === 0) {
-          deductArea.innerHTML = `<div class="hint-text" style="margin:0;">按活动/皇将/临时箱计入（不扣减台账箱子库存）</div>`;
+        const partLbl = part === 'body' ? '将符' : '残卷';
+        const uExcl = box.kind === 'exclusive' ? Math.min(box.maxStock, cnt) : 0;
+        const uUniv = box.kind === 'universal' ? Math.min(box.maxStock, cnt) : 0;
+        const extCnt = Math.max(0, cnt - uExcl - uUniv);
+        const deductTxt = [];
+        if (uExcl > 0) deductTxt.push(`扣${escHtml(hero)}专属库存×${uExcl}`);
+        if (uUniv > 0) deductTxt.push(`扣通用核心库存×${uUniv}`);
+        if (extCnt > 0) deductTxt.push(`外部/临时箱×${extCnt}（不扣库存）`);
+        summaryEl.innerHTML = `将增加 <strong>${escHtml(hero)}</strong> ${partLbl} <strong>+${cnt * 10}</strong><br/><span class="kh-dim">${deductTxt.join(' + ')}</span>`;
+      };
+
+      const refreshBox = () => {
+        const box = getBox();
+        const prevHero = heroSel.value || preHero || '';
+        let candidates = [];
+        if (box.kind === 'exclusive') {
+          const fh = s.heroMap[box.fixedHero];
+          if (fh) candidates = [fh];
+          heroHint.style.display = '';
+          heroHint.textContent = `该专属箱仅对应 ${box.fixedHero} 兵书`;
         } else {
-          let html = '';
-          if (availExcl > 0) {
-            const defExcl = Math.min(availExcl, cnt);
-            html += `<label class="field-row" style="border:none;padding:3px 0;"><span>扣${escHtml(hero)}专属箱（库存 ${availExcl}）</span><input type="number" id="mUseExcl" min="0" max="${Math.min(availExcl, cnt)}" value="${defExcl}" style="width:68px;" /></label>`;
-          }
-          if (availUniv > 0) {
-            html += `<label class="field-row" style="border:none;padding:3px 0;"><span>扣通用核心箱（库存 ${availUniv}，默认留给周瑜）</span><input type="number" id="mUseUniv" min="0" max="${Math.min(availUniv, cnt)}" value="0" style="width:68px;" /></label>`;
-          }
-          deductArea.innerHTML = html;
-          const exclEl = body.querySelector('#mUseExcl');
-          const univEl = body.querySelector('#mUseUniv');
-          if (exclEl) exclEl.oninput = refreshSummary;
-          if (univEl) univEl.oninput = refreshSummary;
+          candidates = sortHeroes(s.heroes.filter(box.heroesFilter));
+          heroHint.style.display = 'none';
         }
+        heroSel.innerHTML = candidates.map((h) => `<option value="${escHtml(h.name)}">${escHtml(h.name)}（${h.tier === '皇' ? '皇·' : ''}${h.faction}·${h.team}）</option>`).join('');
+        if (prevHero && candidates.some((h) => h.name === prevHero)) {
+          heroSel.value = prevHero;
+        }
+        applyPartUI(box);
         refreshSummary();
       };
 
-      heroSel.onchange = refreshDeduct;
+      boxSel.onchange = refreshBox;
+      heroSel.onchange = refreshSummary;
       cntInput.oninput = () => {
         const c = String(getSafeCnt());
         body.querySelectorAll('[data-bcnt]').forEach((b) => b.classList.toggle('active', b.dataset.bcnt === c));
-        refreshDeduct();
+        refreshSummary();
       };
       body.querySelectorAll('[data-bpart]').forEach((btn) => {
         btn.onclick = () => {
+          const box = getBox();
+          if (box.lockPart === 'book' && btn.dataset.bpart === 'body') return;
           part = btn.dataset.bpart;
-          body.querySelectorAll('[data-bpart]').forEach((b) => b.classList.remove('active', 'purple'));
-          btn.classList.add('active');
-          if (part === 'book') btn.classList.add('purple');
-          refreshDeduct();
+          applyPartUI(box);
+          refreshSummary();
         };
       });
       body.querySelectorAll('[data-bcnt]').forEach((btn) => {
@@ -2459,12 +2550,13 @@
           cntInput.value = btn.dataset.bcnt;
           body.querySelectorAll('[data-bcnt]').forEach((b) => b.classList.remove('active'));
           btn.classList.add('active');
-          refreshDeduct();
+          refreshSummary();
         };
       });
-      refreshDeduct();
+      refreshBox();
 
       body.querySelector('#mBoxConfirm').onclick = () => {
+        const box = getBox();
         const hero = heroSel.value;
         const h = s.heroMap[hero];
         const cnt = Math.floor(Number(cntInput.value));
@@ -2472,16 +2564,8 @@
           showToast('请输入 1~20 之间的开箱数量');
           return;
         }
-        const availExcl = part === 'book' ? Math.max(0, (s.boxes.exclusiveBook && s.boxes.exclusiveBook[hero]) || 0) : 0;
-        const availUniv = h.tier !== '皇' ? Math.max(0, s.boxes.universalCore || 0) : 0;
-        const exclEl = body.querySelector('#mUseExcl');
-        const univEl = body.querySelector('#mUseUniv');
-        const useExclusiveCount = exclEl ? Math.max(0, Math.min(availExcl, Math.floor(Number(exclEl.value) || 0))) : 0;
-        const useUniversalCount = univEl ? Math.max(0, Math.min(availUniv, Math.floor(Number(univEl.value) || 0))) : 0;
-        if (useExclusiveCount + useUniversalCount > cnt) {
-          showToast(`扣减总数(${useExclusiveCount + useUniversalCount})不能超过开启数量(${cnt})`);
-          return;
-        }
+        const useExclusiveCount = box.kind === 'exclusive' ? Math.min(box.maxStock, cnt) : 0;
+        const useUniversalCount = box.kind === 'universal' ? Math.min(box.maxStock, cnt) : 0;
         const autoUpgrade = body.querySelector('#mBoxAutoUp').checked;
         commitEvent({
           type: 'box_open',
@@ -2576,13 +2660,6 @@
     });
 
     const optsHtml = sortedCandidates.map((h) => `<option value="${escHtml(h.name)}" ${h.name === preHero ? 'selected' : ''}>${escHtml(h.name)}（${h.tier === '皇' ? '皇·' : ''}${h.faction}·${h.team}）</option>`).join('');
-    let tailBtns = '';
-    if (recentBatch > 0) {
-      const maxBtn = Math.min(recentBatch - 1, 4);
-      for (let t = 0; t <= maxBtn; t++) {
-        tailBtns += `<button type="button" class="pick-btn ${t === 0 ? 'active' : ''}" data-tail="${t}">余${t}</button>`;
-      }
-    }
 
     openModal(`${pool === 'main' ? (defaultTier === 'emperor' ? '大卡池 · 出三皇' : '大卡池 · 出核心') : (pool === 'directed' ? '定向池出货' : pool === 'wish' ? '心愿池出货' : '逐鹿池出货')}`, `
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择武将</div>
@@ -2592,19 +2669,24 @@
         <button type="button" class="pick-btn ${prePart === 'body' ? 'active' : ''}" data-part="body">本体（+10将符）</button>
       </div>
       ${recentBatch > 0 ? `
-        <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">刚记了 <strong>+${recentBatch}</strong> 抽，标记本批内出货（默认第 ${recentBatch} 抽，余 0）：</div>
-        <div class="pick-grid" style="grid-template-columns:repeat(5,1fr);" id="mTailGrid">${tailBtns}</div>
-        ${recentBatch > 5 ? `<input type="number" class="modal-input" id="mTailInput" min="0" max="${recentBatch - 1}" value="0" placeholder="或直接输入出货后剩余抽数 (0~${recentBatch - 1})" />` : ''}
-        <label class="field-row" style="border:none;">
-          <span>改为「额外新增1抽并出货」</span>
-          <input type="checkbox" id="mAddOne" />
-        </label>
-      ` : `
-        <label class="field-row" style="border:none;">
-          <span>同时记 +1 抽并重置水位</span>
-          <input type="checkbox" id="mAddOne" checked />
-        </label>
-      `}
+        <div class="pick-grid" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
+          <button type="button" class="pick-btn active" data-dmode="batch">归入刚记的+${recentBatch}抽</button>
+          <button type="button" class="pick-btn" data-dmode="new">直接新记抽数</button>
+        </div>
+      ` : ''}
+      <div id="mNewBatchWrap" style="${recentBatch > 0 ? 'display:none;' : ''}">
+        <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">这次一共抽了多少抽？</div>
+        <div class="pick-grid" style="grid-template-columns:repeat(3,1fr);">
+          <button type="button" class="pick-btn" data-btotal="1">1抽</button>
+          <button type="button" class="pick-btn active" data-btotal="5">5抽</button>
+          <button type="button" class="pick-btn" data-btotal="10">10抽</button>
+        </div>
+        <input type="number" class="modal-input" id="mBatchTotal" min="1" max="100" value="5" placeholder="输入本次总抽数 (1~100)" />
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">第几抽出的？</div>
+      <div class="pick-grid" style="grid-template-columns:repeat(5,1fr);" id="mHitGrid"></div>
+      <input type="number" class="modal-input" id="mHitIdx" min="1" max="${recentBatch > 0 ? recentBatch : 5}" value="${recentBatch > 0 ? recentBatch : 5}" placeholder="输入第几抽出货" />
+      <div id="mDropPreview" class="box-deduct-panel" style="margin:4px 0 8px;font-size:12px;line-height:1.5;"></div>
       <label class="field-row" style="border:none;">
         <span>满碎片时自动进阶升星</span>
         <input type="checkbox" id="mAutoUp" checked />
@@ -2614,34 +2696,138 @@
       <button class="btn btn-primary btn-full mt-8" id="mDropConfirm">确认出货记录</button>
     `, (body) => {
       let part = prePart || 'book';
-      let tail = 0;
-      const tailInput = body.querySelector('#mTailInput');
+      let mode = recentBatch > 0 ? 'batch' : 'new';
+      let batchTotal = 5;
+      let hitIdx = recentBatch > 0 ? recentBatch : 5;
+      const newWrap = body.querySelector('#mNewBatchWrap');
+      const totalInput = body.querySelector('#mBatchTotal');
+      const hitInput = body.querySelector('#mHitIdx');
+      const hitGrid = body.querySelector('#mHitGrid');
+      const previewEl = body.querySelector('#mDropPreview');
+      const heroSel = body.querySelector('#mDropHero');
+
+      const getActiveTotal = () => (mode === 'batch' ? recentBatch : batchTotal);
+
+      const rebuildHitGrid = () => {
+        const tot = getActiveTotal();
+        if (hitIdx > tot) hitIdx = tot;
+        if (hitIdx < 1) hitIdx = 1;
+        hitInput.max = String(tot);
+        hitInput.value = String(hitIdx);
+        if (tot <= 10) {
+          let html = '';
+          for (let i = 1; i <= tot; i++) {
+            html += `<button type="button" class="pick-btn ${i === hitIdx ? 'active' : ''}" data-hit="${i}">第${i}</button>`;
+          }
+          hitGrid.style.display = 'grid';
+          hitGrid.innerHTML = html;
+          hitGrid.querySelectorAll('[data-hit]').forEach((btn) => {
+            btn.onclick = () => {
+              hitIdx = Number(btn.dataset.hit);
+              hitInput.value = String(hitIdx);
+              hitGrid.querySelectorAll('[data-hit]').forEach((b) => b.classList.toggle('active', Number(b.dataset.hit) === hitIdx));
+              updatePreview();
+            };
+          });
+        } else {
+          hitGrid.style.display = 'none';
+          hitGrid.innerHTML = '';
+        }
+      };
+
+      const updatePreview = () => {
+        const tot = getActiveTotal();
+        const safeHit = Math.max(1, Math.min(tot, hitIdx));
+        const tail = tot - safeHit;
+        const pickedHero = s.heroMap[heroSel.value];
+        const resolvedTier = defaultTier === 'all' ? (pickedHero && pickedHero.tier === '皇' ? 'emperor' : 'core') : defaultTier;
+        const addDraws = mode === 'new' ? tot : 0;
+        if (pool === 'main') {
+          const curEmp = s.pools.main.emperorPity;
+          const curCore = s.pools.main.corePity;
+          const nextEmpBefore = curEmp + addDraws;
+          const nextCoreBefore = curCore + addDraws;
+          const interval = Math.max(1, (resolvedTier === 'emperor' ? nextEmpBefore : nextCoreBefore) - tail);
+          const resetTxt = resolvedTier === 'emperor'
+            ? `三皇/核心水位均重置为 <strong>${tail}</strong>`
+            : `核心水位重置为 <strong>${tail}</strong>，三皇水位 → <strong>${nextEmpBefore}</strong>`;
+          previewEl.innerHTML = `预计：${mode === 'new' ? `本次 <strong>+${tot}</strong> 抽，` : `批内+${tot}抽中，`}<strong>第 ${safeHit} 抽</strong>出货（余 ${tail}，间隔 ${interval} 抽）<br/>→ ${resetTxt}`;
+        } else if (pool === 'directed') {
+          const nextP = s.pools.directed.pity + addDraws;
+          previewEl.innerHTML = `预计：${mode === 'new' ? `+${tot} 抽，` : ''}第 ${safeHit} 抽出货（余 ${tail}）→ 定向水位 ${body.querySelector('#mResetDir').checked ? tail : nextP}`;
+        } else if (pool === 'wish') {
+          const baseP = s.pools.wish.pity == null ? 0 : s.pools.wish.pity;
+          previewEl.innerHTML = `预计：${mode === 'new' ? `+${tot} 抽，` : ''}第 ${safeHit} 抽出货（余 ${tail}）→ 心愿水位 ${body.querySelector('#mResetWish').checked ? tail : baseP + addDraws}`;
+        } else {
+          previewEl.innerHTML = `预计：${mode === 'new' ? `逐鹿总抽数 <strong>+${tot}</strong>，` : ''}第 ${safeHit} 抽出货 → ${s.pools.zhulu.draws + addDraws} 抽`;
+        }
+      };
+
       body.querySelectorAll('[data-part]').forEach((btn) => {
         btn.onclick = () => {
           part = btn.dataset.part;
           body.querySelectorAll('[data-part]').forEach((b) => b.classList.remove('active', 'purple'));
           btn.classList.add('active');
           if (part === 'book') btn.classList.add('purple');
+          updatePreview();
         };
       });
-      body.querySelectorAll('[data-tail]').forEach((btn) => {
+      body.querySelectorAll('[data-dmode]').forEach((btn) => {
         btn.onclick = () => {
-          tail = Number(btn.dataset.tail);
-          if (tailInput) tailInput.value = String(tail);
-          body.querySelectorAll('[data-tail]').forEach((b) => b.classList.remove('active'));
-          btn.classList.add('active');
+          mode = btn.dataset.dmode;
+          body.querySelectorAll('[data-dmode]').forEach((b) => b.classList.toggle('active', b.dataset.dmode === mode));
+          newWrap.style.display = mode === 'new' ? '' : 'none';
+          hitIdx = getActiveTotal();
+          rebuildHitGrid();
+          updatePreview();
         };
       });
+      body.querySelectorAll('[data-btotal]').forEach((btn) => {
+        btn.onclick = () => {
+          batchTotal = Number(btn.dataset.btotal);
+          totalInput.value = String(batchTotal);
+          body.querySelectorAll('[data-btotal]').forEach((b) => b.classList.toggle('active', Number(b.dataset.btotal) === batchTotal));
+          hitIdx = batchTotal;
+          rebuildHitGrid();
+          updatePreview();
+        };
+      });
+      totalInput.oninput = () => {
+        const v = Math.floor(Number(totalInput.value));
+        if (Number.isFinite(v) && v >= 1) {
+          batchTotal = Math.max(1, Math.min(100, v));
+          body.querySelectorAll('[data-btotal]').forEach((b) => b.classList.toggle('active', Number(b.dataset.btotal) === batchTotal));
+          if (hitIdx > batchTotal) hitIdx = batchTotal;
+          rebuildHitGrid();
+          updatePreview();
+        }
+      };
+      hitInput.oninput = () => {
+        const v = Math.floor(Number(hitInput.value));
+        if (Number.isFinite(v)) {
+          hitIdx = Math.max(1, Math.min(getActiveTotal(), v));
+          hitGrid.querySelectorAll('[data-hit]').forEach((b) => b.classList.toggle('active', Number(b.dataset.hit) === hitIdx));
+          updatePreview();
+        }
+      };
+      heroSel.onchange = updatePreview;
+      const rwEl = body.querySelector('#mResetWish');
+      if (rwEl) rwEl.onchange = updatePreview;
+      const rdEl = body.querySelector('#mResetDir');
+      if (rdEl) rdEl.onchange = updatePreview;
+
+      rebuildHitGrid();
+      updatePreview();
+
       body.querySelector('#mDropConfirm').onclick = () => {
-        const hero = body.querySelector('#mDropHero').value;
+        const hero = heroSel.value;
         if (!hero) return;
         const pickedHero = s.heroMap[hero];
         const resolvedTier = defaultTier === 'all' ? (pickedHero && pickedHero.tier === '皇' ? 'emperor' : 'core') : defaultTier;
-        const addOne = body.querySelector('#mAddOne').checked;
-        if (tailInput && !addOne) {
-          const tv = Number(tailInput.value);
-          tail = isNaN(tv) ? 0 : Math.max(0, Math.min(recentBatch - 1, Math.floor(tv)));
-        }
+        const tot = getActiveTotal();
+        const safeHit = Math.max(1, Math.min(tot, Math.floor(Number(hitInput.value) || hitIdx)));
+        const tail = tot - safeHit;
+        const addDraws = mode === 'new' ? tot : 0;
         const autoUpgrade = body.querySelector('#mAutoUp').checked;
         const resetWish = pool === 'wish' && body.querySelector('#mResetWish').checked;
         const resetDirected = pool === 'directed' && body.querySelector('#mResetDir').checked;
@@ -2651,15 +2837,16 @@
           dropTier: resolvedTier,
           hero,
           part,
-          addOne,
-          tail: addOne ? 0 : tail,
-          batchId: !addOne && recentBatchEv ? recentBatchEv.id : null,
+          addDraws,
+          addOne: addDraws === 1,
+          tail,
+          batchId: mode === 'batch' && recentBatchEv ? recentBatchEv.id : null,
           autoUpgrade,
           resetWish,
           resetDirected,
         });
         closeModal();
-        showToast(`已记录：${hero}${part === 'body' ? '本体' : '兵书'}`);
+        showToast(`已记录：${hero}${part === 'body' ? '本体' : '兵书'}（第${safeHit}抽，余${tail}）`);
       };
     });
   }
@@ -3035,7 +3222,7 @@
     let detailTab = cx ? 'codex' : 'calibrate';
     let pvBody = h.owned ? Math.max(0, Math.min(5, Number(h.bodyStar) || 0)) : 0;
     let pvBook = h.hasBook ? Math.max(0, Math.min(5, Number(h.bookStar) || 0)) : 0;
-    let pvWp = h.hasWeapon ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : 0;
+    let pvWp = (h.hasBook && h.hasWeapon) ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : 0;
     let pvWupo = cx && cx.wupo ? Math.max(0, Math.min(4, Number(h.wupoLevel) || 0)) : 0;
     let expandAll = false;
 
@@ -3185,7 +3372,9 @@
     }
 
     function buildGapText() {
-      const gap = calcUpgradeGap(h, cx, pvBody, pvBook, true, pvWp, pvWupo);
+      const effHasBook = !!(h.hasBook || pvBook > 0);
+      const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+      const gap = calcUpgradeGap(h, cx, pvBody, pvBook, effHasWp, effHasWp ? pvWp : 0, pvWupo);
       const parts = [];
       if (gap.bodyShards > 0) parts.push(`本体${gap.bodyShards}符`);
       if (gap.bookShards > 0) parts.push(`兵书${gap.bookShards}卷`);
@@ -3198,8 +3387,10 @@
 
     function buildCodexHtml() {
       if (!cx) return '<div class="hint-text">暂未加载该武将图鉴数据。</div>';
+      const effHasBook = !!(h.hasBook || pvBook > 0);
+      const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
       const pa = calcPreviewAttrs(cx, pvBody, pvBook);
-      const maxed = isHeroAllMaxed(true, pvBody, true, pvBook, true, pvWp);
+      const maxed = isHeroAllMaxed(true, pvBody, effHasBook, pvBook, effHasWp, effHasWp ? pvWp : 0);
       const portraitSrc = getPortraitSrc(h.id);
       const barBtns = codexItems.map((it) => {
         const iconEl = codexIconHtml(
@@ -3227,10 +3418,10 @@
               season: cx.season,
               owned: true,
               bodyStar: pvBody,
-              hasBook: true,
+              hasBook: effHasBook,
               bookStar: pvBook,
-              hasWeapon: true,
-              weaponStar: pvWp,
+              hasWeapon: effHasWp,
+              weaponStar: effHasWp ? pvWp : 0,
               hasWupo: !!cx.wupo,
               wupoLevel: pvWupo,
               isDetail: true,
@@ -3240,7 +3431,7 @@
             <div class="star-lines">
               <div class="star-line"><span class="star-line-lbl">本体</span><span id="pvStarBody">${renderStarGlyphs(pvBody, 5, 'body')}</span></div>
               <div class="star-line"><span class="star-line-lbl">兵书</span><span id="pvStarBook">${renderStarGlyphs(pvBook, 5, 'book')}</span></div>
-              <div class="star-line"><span class="star-line-lbl">专武</span><span id="pvStarWp">${renderStarGlyphs(pvWp, 5, 'wp')}</span></div>
+              <div class="star-line"><span class="star-line-lbl">专武</span><span id="pvStarWp">${renderStarGlyphs(effHasWp ? pvWp : 0, 5, 'wp')}</span></div>
               ${cx.wupo ? `<div class="star-line"><span class="star-line-lbl">武魄</span><span id="pvStarWupo">${renderWupoGlyphs(pvWupo)}</span></div>` : ''}
             </div>
             <div class="hero-sub" style="display:flex;justify-content:space-between;align-items:center;">
@@ -3259,7 +3450,7 @@
         <div class="pv-box">
           <div class="slider-row"><span>本体</span><input type="range" id="pvBody" min="0" max="5" step="1" value="${pvBody}" /><strong id="pvBodyVal">${pvBody}红</strong></div>
           <div class="slider-row"><span>兵书</span><input type="range" id="pvBook" min="0" max="5" step="1" value="${pvBook}" /><strong id="pvBookVal">${pvBook}星</strong></div>
-          <div class="slider-row"><span>专武</span><input type="range" id="pvWp" min="0" max="5" step="1" value="${pvWp}" /><strong id="pvWpVal">${pvWp}星</strong></div>
+          <div class="slider-row"><span>专武</span><input type="range" id="pvWp" min="0" max="5" step="1" value="${effHasBook ? pvWp : 0}" ${effHasBook ? '' : 'disabled'} /><strong id="pvWpVal">${effHasBook ? `${pvWp}星` : '未开兵书'}</strong></div>
           ${cx.wupo ? `<div class="slider-row"><span>武魄</span><input type="range" id="pvWupo" min="0" max="4" step="1" value="${pvWupo}" /><strong id="pvWupoVal">${WUPO_LEVEL_LABELS[pvWupo]}</strong></div>` : ''}
           <div class="pv-gap-bar">
             <span id="pvGapText">${buildGapText()}</span>
@@ -3283,8 +3474,8 @@
         <label class="field-row"><span>已解锁兵书</span><input type="checkbox" id="cHasBook" ${h.hasBook ? 'checked' : ''} /></label>
         <label class="field-row"><span>兵书星级 (0-5)</span><input type="number" id="cKStar" min="0" max="5" value="${h.bookStar}" /></label>
         <label class="field-row"><span>剩余残卷</span><input type="number" id="cKSh" min="0" max="999" value="${h.bookShards}" /></label>
-        <label class="field-row"><span>已解锁专武</span><input type="checkbox" id="cHasWp" ${h.hasWeapon ? 'checked' : ''} /></label>
-        <label class="field-row"><span>专武星级 (0-5)</span><input type="number" id="cWpStar" min="0" max="5" value="${h.weaponStar || 0}" /></label>
+        <label class="field-row"><span>已解锁专武${!h.hasBook ? ' <small class="kh-dim">（需先解锁兵书）</small>' : ''}</span><input type="checkbox" id="cHasWp" ${h.hasBook && h.hasWeapon ? 'checked' : ''} ${h.hasBook ? '' : 'disabled'} /></label>
+        <label class="field-row"><span>专武星级 (0-5)</span><input type="number" id="cWpStar" min="0" max="5" value="${h.hasBook && h.hasWeapon ? (h.weaponStar || 0) : 0}" ${h.hasBook ? '' : 'disabled'} /></label>
         ${cx && cx.wupo ? `
           <label class="field-row"><span>武魄等级</span>
             <select id="cWupoLvl" class="sort-select" style="flex:0 0 145px;">
@@ -3365,18 +3556,26 @@
         };
 
         const updatePreviewInPlace = () => {
+          const effHasBook = !!(h.hasBook || pvBook > 0);
+          if (!effHasBook) pvWp = 0;
+          const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+          const wpSlider = body.querySelector('#pvWp');
+          if (wpSlider) {
+            wpSlider.disabled = !effHasBook;
+            if (!effHasBook) wpSlider.value = '0';
+          }
           const pa = calcPreviewAttrs(cx, pvBody, pvBook);
-          const maxed = isHeroAllMaxed(true, pvBody, true, pvBook, true, pvWp);
+          const maxed = isHeroAllMaxed(true, pvBody, effHasBook, pvBook, effHasWp, effHasWp ? pvWp : 0);
           const frame = body.querySelector('#pvPortraitFrame');
           if (frame) frame.classList.toggle('is-maxed', maxed);
           const pvSlots = body.querySelector('#pvCardSlots');
           if (pvSlots) {
             pvSlots.innerHTML = renderCardSlotsHtml({
               owned: true,
-              hasBook: true,
+              hasBook: effHasBook,
               bookStar: pvBook,
-              hasWeapon: true,
-              weaponStar: pvWp,
+              hasWeapon: effHasWp,
+              weaponStar: effHasWp ? pvWp : 0,
               hasWupo: !!cx.wupo,
               wupoLevel: pvWupo,
             });
@@ -3387,7 +3586,7 @@
           const setHtml = (id, v) => { const el = body.querySelector(id); if (el) el.innerHTML = v; };
           setTxt('#pvBodyVal', `${pvBody}红`);
           setTxt('#pvBookVal', `${pvBook}星`);
-          setTxt('#pvWpVal', `${pvWp}星`);
+          setTxt('#pvWpVal', effHasBook ? `${pvWp}星` : '未开兵书');
           setTxt('#pvWupoVal', WUPO_LEVEL_LABELS[pvWupo]);
           setTxt('#pvAddPts', `+${pa.addPts}点`);
           setTxt('#pvForce', pa.force.toFixed(1));
@@ -3396,7 +3595,7 @@
           setTxt('#pvBuild', pa.buildAtk.toFixed(1));
           setHtml('#pvStarBody', renderStarGlyphs(pvBody, 5, 'body'));
           setHtml('#pvStarBook', renderStarGlyphs(pvBook, 5, 'book'));
-          setHtml('#pvStarWp', renderStarGlyphs(pvWp, 5, 'wp'));
+          setHtml('#pvStarWp', renderStarGlyphs(effHasWp ? pvWp : 0, 5, 'wp'));
           if (cx.wupo) setHtml('#pvStarWupo', renderWupoGlyphs(pvWupo));
           setHtml('#pvGapText', buildGapText());
           updateSkillPanel();
@@ -3404,7 +3603,11 @@
 
         body.querySelector('#pvBody').oninput = (e) => { pvBody = Number(e.target.value); updatePreviewInPlace(); };
         body.querySelector('#pvBook').oninput = (e) => { pvBook = Number(e.target.value); updatePreviewInPlace(); };
-        body.querySelector('#pvWp').oninput = (e) => { pvWp = Number(e.target.value); updatePreviewInPlace(); };
+        body.querySelector('#pvWp').oninput = (e) => {
+          if (!(h.hasBook || pvBook > 0)) { pvWp = 0; return; }
+          pvWp = Number(e.target.value);
+          updatePreviewInPlace();
+        };
         const elWupoSlider = body.querySelector('#pvWupo');
         if (elWupoSlider) elWupoSlider.oninput = (e) => { pvWupo = Number(e.target.value); updatePreviewInPlace(); };
 
@@ -3413,7 +3616,7 @@
           resetBtn.onclick = () => {
             pvBody = h.owned ? Math.max(0, Math.min(5, Number(h.bodyStar) || 0)) : 0;
             pvBook = h.hasBook ? Math.max(0, Math.min(5, Number(h.bookStar) || 0)) : 0;
-            pvWp = h.hasWeapon ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : 0;
+            pvWp = (h.hasBook && h.hasWeapon) ? Math.max(0, Math.min(5, Number(h.weaponStar) || 0)) : 0;
             pvWupo = cx.wupo ? Math.max(0, Math.min(4, Number(h.wupoLevel) || 0)) : 0;
             body.querySelector('#pvBody').value = String(pvBody);
             body.querySelector('#pvBook').value = String(pvBook);
@@ -3446,18 +3649,36 @@
           };
         }
       } else if (detailTab === 'calibrate') {
+        const cHasBookEl = body.querySelector('#cHasBook');
+        const cHasWpEl = body.querySelector('#cHasWp');
+        const cWpStarEl = body.querySelector('#cWpStar');
+        const syncWpLock = () => {
+          const ok = !!cHasBookEl.checked;
+          cHasWpEl.disabled = !ok;
+          cWpStarEl.disabled = !ok;
+          if (!ok) {
+            cHasWpEl.checked = false;
+            cWpStarEl.value = '0';
+          }
+        };
+        cHasBookEl.onchange = syncWpLock;
+        syncWpLock();
+
         body.querySelector('#cSave').onclick = () => {
+          const hasBook = !!cHasBookEl.checked;
+          const hasWeapon = hasBook && !!cHasWpEl.checked;
+          const weaponStar = hasWeapon ? Number(cWpStarEl.value) : 0;
           const ev = {
             type: 'hero_calibrate',
             hero: name,
             owned: body.querySelector('#cOwned').checked,
             bodyStar: Number(body.querySelector('#cBStar').value),
             bodyShards: Number(body.querySelector('#cBSh').value),
-            hasBook: body.querySelector('#cHasBook').checked,
+            hasBook,
             bookStar: Number(body.querySelector('#cKStar').value),
             bookShards: Number(body.querySelector('#cKSh').value),
-            hasWeapon: body.querySelector('#cHasWp').checked,
-            weaponStar: Number(body.querySelector('#cWpStar').value),
+            hasWeapon,
+            weaponStar,
           };
           const elWupoSel = body.querySelector('#cWupoLvl');
           if (elWupoSel) ev.wupoLevel = Number(elWupoSel.value);
