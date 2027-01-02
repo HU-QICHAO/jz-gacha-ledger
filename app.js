@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.8.0';
+  const APP_VERSION = '1.8.1';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -58,6 +58,146 @@
   // S10 全部 17 个可升级建筑精确消耗表 [Wood, Metal]（源自 Season/s10/BuildingUpgrade.lua）
   const S10_BUILD_COSTS = [{"bt":1,"name":"君主殿","maxLv":18,"costs":[[3000,0],[12000,0],[21000,0],[30000,0],[39000,0],[58500,0],[97500,97500],[200000,200000],[400000,400000],[610000,610000],[820000,820000],[1040000,1040000],[1280000,1280000],[1520000,1520000],[2000000,2000000],[2600000,2600000],[3200000,3200000],[8000000,8000000]]},{"bt":3,"name":"研学馆","maxLv":5,"costs":[[18600,43400],[260000,520000],[560000,1120000],[1150000,2300000],[2300000,4600000]]},{"bt":39,"name":"军事府","maxLv":18,"costs":[[2400,0],[9600,0],[16800,0],[24000,0],[31200,0],[46800,46800],[78000,78000],[117000,117000],[240000,240000],[370000,370000],[500000,490000],[630000,630000],[770000,770000],[910000,910000],[1240000,1240000],[1580000,1580000],[1920000,1920000],[3800000,3800000]]},{"bt":5,"name":"募兵所","maxLv":18,"costs":[[1200,0],[4800,0],[8400,0],[12000,0],[15600,0],[32800,14000],[54600,23400],[97500,39000],[200000,80000],[300000,120000],[400000,160000],[520000,210000],[640000,260000],[760000,310000],[1040000,410000],[1320000,520000],[1600000,630000],[3200000,1300000]]},{"bt":6,"name":"校场","maxLv":18,"costs":[[2000,0],[8000,0],[14000,0],[20000,0],[26000,0],[46800,31200],[78000,52000],[195000,130000],[400000,270000],[610000,410000],[820000,540000],[1040000,700000],[1280000,850000],[1520000,1000000],[2000000,1380000],[2600000,1750000],[3200000,2120000],[6400000,4300000]]},{"bt":25,"name":"盾兵营","maxLv":18,"costs":[[1600,0],[6400,0],[11200,0],[16000,0],[20800,0],[31200,31200],[52000,52000],[104000,104000],[210000,210000],[320000,320000],[430000,430000],[560000,560000],[680000,680000],[800000,800000],[1100000,1100000],[1400000,1400000],[1700000,1700000],[3400000,3400000]]},{"bt":26,"name":"弓兵营","maxLv":18,"costs":[[1600,0],[6400,0],[11200,0],[16000,0],[20800,0],[31200,31200],[52000,52000],[104000,104000],[210000,210000],[320000,320000],[430000,430000],[560000,560000],[680000,680000],[800000,800000],[1100000,1100000],[1400000,1400000],[1700000,1700000],[3400000,3400000]]},{"bt":28,"name":"骑兵营","maxLv":18,"costs":[[1600,0],[6400,0],[11200,0],[16000,0],[20800,0],[31200,31200],[52000,52000],[104000,104000],[210000,210000],[320000,320000],[430000,430000],[560000,560000],[680000,680000],[800000,800000],[1100000,1100000],[1400000,1400000],[1700000,1700000],[3400000,3400000]]},{"bt":32,"name":"木工坊","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[4680,7020],[7800,11700],[9700,24400],[20000,50000],[30000,75000],[40000,100000],[50000,125000],[60000,150000],[70000,175000],[95000,237500],[120000,300000],[145000,362500],[174000,435000]]},{"bt":31,"name":"石作坊","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[7020,4680],[11700,7800],[24400,9700],[50000,20000],[75000,30000],[100000,40000],[125000,50000],[150000,60000],[175000,70000],[237500,95000],[300000,120000],[362500,145000],[435000,174000]]},{"bt":30,"name":"磨坊","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[5850,5850],[9800,9800],[19500,19500],[40000,40000],[60000,60000],[80000,80000],[100000,100000],[120000,120000],[140000,140000],[190000,190000],[240000,240000],[290000,290000],[348000,348000]]},{"bt":23,"name":"木料仓","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[1560,2340],[2600,3900],[3250,8125],[7000,17500],[10000,25000],[13000,32500],[16500,41250],[20000,50000],[23500,58750],[31500,78750],[40000,100000],[48500,121250],[58200,145500]]},{"bt":10,"name":"石料库","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[2340,1560],[3900,2600],[8125,3250],[17500,7000],[25000,10000],[32500,13000],[41250,16500],[50000,20000],[58750,23500],[78750,31500],[100000,40000],[121250,48500],[145500,58200]]},{"bt":11,"name":"粮谷仓","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[1950,1950],[3250,3250],[6500,6500],[14000,14000],[20000,20000],[26000,26000],[33000,33000],[40000,40000],[47000,47000],[63000,63000],[80000,80000],[97000,97000],[116400,116400]]},{"bt":24,"name":"民居","maxLv":18,"costs":[[300,0],[1200,0],[2100,0],[3000,0],[3900,0],[5850,5850],[9750,9750],[24400,24400],[50000,50000],[75000,75000],[100000,100000],[125000,125000],[150000,150000],[175000,175000],[237500,237500],[300000,300000],[362500,362500],[435000,435000]]},{"bt":8,"name":"钱庄","maxLv":18,"costs":[[100,0],[400,0],[700,0],[1000,0],[1300,0],[1950,1950],[3250,3250],[8125,8125],[17500,17500],[25000,25000],[32500,32500],[41250,41250],[50000,50000],[58750,58750],[78750,78750],[100000,100000],[121250,121250],[145500,145500]]},{"bt":40,"name":"城防","maxLv":18,"costs":[[400,0],[1600,0],[2800,0],[4000,0],[5200,0],[6240,9360],[10400,15600],[19500,32500],[40800,68000],[62500,104000],[82000,137000],[105000,175000],[128000,213000],[150000,250000],[205000,340000],[260000,433000],[315000,525000],[630000,1050000]]}];
 
+  // S10 武将 1→50 级升级经验表（源自 StreamingAssets/script/autocode/HeroUpgrade.lua）
+  const S10_HERO_EXP = [0, 100, 200, 300, 400, 500, 600, 800, 1000, 1300, 1600, 2000, 2400, 2800, 3200, 4400, 5600, 6800, 8400, 9800, 11200, 12600, 14000, 15400, 16800, 18200, 19600, 21000, 22400, 23800, 27600, 31400, 35200, 39000, 42800, 46600, 65600, 87600, 112600, 142000, 172000, 202000, 232000, 262000, 295000, 330000, 370000, 420000, 480000, 550000, 0];
+
+  // S10 资源地 1→15 级经验/衰减线/体力（源自 ResourceGround.lua + S10-11 开荒节奏表）
+  const S10_GROUND_EXP = {
+    1:  { exp: 100,   expLimit: 1,  energy: 30, zone: '内城', defaultMinLv: 1,  note: '3块→3级' },
+    2:  { exp: 200,   expLimit: 1,  energy: 30, zone: '内城', defaultMinLv: 0,  note: '跨级跳过' },
+    3:  { exp: 400,   expLimit: 3,  energy: 30, zone: '外城', defaultMinLv: 0,  note: '跨级跳过' },
+    4:  { exp: 800,   expLimit: 6,  energy: 30, zone: '外城', defaultMinLv: 3,  note: '4级校场' },
+    5:  { exp: 1200,  expLimit: 8,  energy: 30, zone: '内城', defaultMinLv: 7,  note: '盾/弓' },
+    6:  { exp: 1600,  expLimit: 10, energy: 30, zone: '内城', defaultMinLv: 11, note: '7级校场' },
+    7:  { exp: 2300,  expLimit: 14, energy: 30, zone: '内城', defaultMinLv: 15, note: '内城高产' },
+    8:  { exp: 3500,  expLimit: 24, energy: 30, zone: '外城', defaultMinLv: 22, note: '8本+4军事府' },
+    9:  { exp: 4700,  expLimit: 27, energy: 30, zone: '外城', defaultMinLv: 27, note: '外城过渡' },
+    10: { exp: 5900,  expLimit: 30, energy: 30, zone: '外城', defaultMinLv: 31, note: '二阶弓+姜181' },
+    11: { exp: 8200,  expLimit: 34, energy: 30, zone: '内城', defaultMinLv: 36, note: '7军事府+姜181' },
+    12: { exp: 10500, expLimit: 37, energy: 30, zone: '内城', defaultMinLv: 38, note: '二阶满+姜191' },
+    13: { exp: 12800, expLimit: 41, energy: 30, zone: '内城', defaultMinLv: 40, note: '三阶满+姜201' },
+    14: { exp: 15200, expLimit: 43, energy: 30, zone: '内城', defaultMinLv: 41, note: '12军事府+姜208' },
+    15: { exp: 17600, expLimit: 44, energy: 30, zone: '内城', defaultMinLv: 42, note: '终局冲级' },
+  };
+
+  // S10 周六同盟贡献商店 UnionCon（源自 Season/s10/DiscountStore.lua）
+  const S10_CONTRIB_SHOP = {
+    orderPrice: 2800,
+    orderCount: 2,
+    packPrice: 420,
+    packAmount: 30000,
+    maxPacksPerRes: 10,
+  };
+
+  function defaultLandMinLv() {
+    const m = {};
+    for (let lv = 1; lv <= 15; lv++) m[lv] = S10_GROUND_EXP[lv].defaultMinLv;
+    return m;
+  }
+
+  function normalizeLandMinLv(raw) {
+    const def = defaultLandMinLv();
+    const out = {};
+    let hasPositive = false;
+    for (let lv = 1; lv <= 15; lv++) {
+      const v = raw && raw[lv] !== undefined && raw[lv] !== '' ? Math.floor(Number(raw[lv])) : def[lv];
+      out[lv] = Number.isFinite(v) ? Math.max(0, Math.min(50, v)) : def[lv];
+      if (out[lv] > 0) hasPositive = true;
+    }
+    if (!hasPositive) out[1] = 1;
+    return out;
+  }
+
+  function planLandLevelingRoute(minLvMap, opts) {
+    const o = opts || {};
+    const startLv = Math.max(1, Math.min(49, Math.floor(Number(o.startLv) || 1)));
+    const targetLv = Math.max(startLv, Math.min(50, Math.floor(Number(o.targetLv) || 42)));
+    const crossLevelEnabled = o.crossLevelEnabled !== false;
+    const crossLevelUnlockLv = Math.max(1, Math.min(50, Math.floor(Number(o.crossLevelUnlockLv) || 3)));
+    const minLv = normalizeLandMinLv(minLvMap);
+
+    let curLv = startLv;
+    let curExp = 0;
+    let maxBeaten = 0;
+    const steps = [];
+    let totalTiles = 0;
+    let totalEnergy = 0;
+    let guard = 0;
+
+    while (curLv < targetLv && guard++ < 200) {
+      const enabled = [];
+      for (let lv = 1; lv <= 15; lv++) {
+        if (minLv[lv] > 0 && curLv >= minLv[lv]) enabled.push(lv);
+      }
+
+      let pick = null;
+      let fallback = false;
+      if (!enabled.length) {
+        pick = 1;
+        fallback = true;
+      } else if (crossLevelEnabled && curLv >= crossLevelUnlockLv) {
+        pick = enabled[enabled.length - 1];
+      } else {
+        const seq = enabled.filter((lv) => lv <= maxBeaten + 1);
+        pick = seq.length ? seq[seq.length - 1] : enabled[0];
+      }
+
+      // Compute next level threshold where a higher land unlocks (or cross-level unlocks)
+      let nextJumpLv = null;
+      for (let lv = pick + 1; lv <= 15; lv++) {
+        if (minLv[lv] > curLv && (nextJumpLv === null || minLv[lv] < nextJumpLv)) {
+          nextJumpLv = minLv[lv];
+        }
+      }
+      if (crossLevelEnabled && curLv < crossLevelUnlockLv && (nextJumpLv === null || crossLevelUnlockLv < nextJumpLv)) {
+        nextJumpLv = crossLevelUnlockLv;
+      }
+      const stopLv = Math.min(targetLv, nextJumpLv || targetLv);
+
+      const g = S10_GROUND_EXP[pick];
+      const fromLv = curLv;
+      let tiles = 0;
+      while (curLv < stopLv && tiles < 500) {
+        tiles++;
+        curExp += g.exp;
+        while (curLv < 50 && S10_HERO_EXP[curLv] > 0 && curExp >= S10_HERO_EXP[curLv]) {
+          curExp -= S10_HERO_EXP[curLv];
+          curLv++;
+        }
+      }
+
+      maxBeaten = Math.max(maxBeaten, pick);
+      totalTiles += tiles;
+      totalEnergy += tiles * g.energy;
+      steps.push({
+        fromLv,
+        toLv: curLv,
+        landLv: pick,
+        tiles,
+        energy: tiles * g.energy,
+        expPerTile: g.exp,
+        totalExp: tiles * g.exp,
+        overflowExp: curExp,
+        zone: g.zone,
+        note: g.note,
+        expLimit: g.expLimit,
+        overExpLimit: curLv > g.expLimit,
+        fallback,
+        sweepHint: fromLv < 7 ? '换地打(6章前无扫荡)' : '扫荡/换高地',
+      });
+    }
+
+    return {
+      startLv,
+      targetLv: curLv,
+      crossLevelEnabled,
+      crossLevelUnlockLv,
+      steps,
+      totalTiles,
+      totalEnergy,
+    };
+  }
+
   function calcBuildUpgradePlan(cfg, nowDate) {
     const c = cfg || {};
     const bt = Number(c.bt) || 1;
@@ -89,45 +229,73 @@
     const baseNeedW = Math.max(0, totalW - curW - woodBoxes * boxSize);
     const baseNeedM = Math.max(0, totalM - curM - metalBoxes * boxSize);
 
-    // Optimize integer allocation k (for wood) and choiceBoxes-k (for metal) to minimize max(tW, tM)
+    // Saturday Contribution Store (UnionCon): 2x 聚义令=5600, wood/metal 420 contrib per 30k (max 10 packs each)
+    const useContribShop = !!c.useContribShop;
+    const contribPts = Math.max(0, Math.floor(Number(c.contribPts) || 0));
+    const buyTwoOrders = c.buyTwoOrders !== false;
+    const orderCost = (useContribShop && buyTwoOrders) ? (S10_CONTRIB_SHOP.orderPrice * S10_CONTRIB_SHOP.orderCount) : 0;
+    const availContrib = useContribShop ? Math.max(0, contribPts - orderCost) : 0;
+    const totalShopPacks = useContribShop ? Math.floor(availContrib / S10_CONTRIB_SHOP.packPrice) : 0;
+    const packAmt = S10_CONTRIB_SHOP.packAmount;
+    const maxShopPerRes = S10_CONTRIB_SHOP.maxPacksPerRes;
+
+    // Optimize (shopW, shopM, boxW, boxM) to minimize max(tW, tM)
+    let bestShopW = 0;
+    let bestShopM = 0;
     let bestWBox = 0;
     let bestMBox = 0;
     let bestMin = Infinity;
     let bestUsed = Infinity;
-    const maxUsefulW = boxSize > 0 ? Math.ceil(baseNeedW / boxSize) : 0;
-    const maxUsefulM = boxSize > 0 ? Math.ceil(baseNeedM / boxSize) : 0;
 
-    if (boxSize <= 0 || choiceBoxes <= 0 || (baseNeedW === 0 && baseNeedM === 0)) {
-      const tW = baseNeedW === 0 ? 0 : (rateW > 0 ? (baseNeedW / rateW) * 60 : Infinity);
-      const tM = baseNeedM === 0 ? 0 : (rateM > 0 ? (baseNeedM / rateM) * 60 : Infinity);
-      bestMin = Math.max(tW, tM);
-    } else {
-      for (let k = 0; k <= Math.min(choiceBoxes, maxUsefulW); k++) {
-        const remW = Math.max(0, baseNeedW - k * boxSize);
-        const remMBoxesMax = Math.min(choiceBoxes - k, maxUsefulM);
-        const mBoxes = remMBoxesMax;
-        const remM = Math.max(0, baseNeedM - mBoxes * boxSize);
-        const tW = remW === 0 ? 0 : (rateW > 0 ? (remW / rateW) * 60 : Infinity);
-        const tM = remM === 0 ? 0 : (rateM > 0 ? (remM / rateM) * 60 : Infinity);
+    const maxShopW = useContribShop ? Math.min(maxShopPerRes, totalShopPacks, Math.ceil(baseNeedW / packAmt)) : 0;
+    for (let sw = 0; sw <= maxShopW; sw++) {
+      const remShopPacks = totalShopPacks - sw;
+      const sm = useContribShop ? Math.min(maxShopPerRes, remShopPacks, Math.ceil(baseNeedM / packAmt)) : 0;
+      const needW = Math.max(0, baseNeedW - sw * packAmt);
+      const needM = Math.max(0, baseNeedM - sm * packAmt);
+
+      const maxUsefulW = boxSize > 0 ? Math.ceil(needW / boxSize) : 0;
+      const maxUsefulM = boxSize > 0 ? Math.ceil(needM / boxSize) : 0;
+
+      if (boxSize <= 0 || choiceBoxes <= 0 || (needW === 0 && needM === 0)) {
+        const tW = needW === 0 ? 0 : (rateW > 0 ? (needW / rateW) * 60 : Infinity);
+        const tM = needM === 0 ? 0 : (rateM > 0 ? (needM / rateM) * 60 : Infinity);
         const wait = Math.max(tW, tM);
-        const used = k + mBoxes;
+        const used = sw + sm;
         if (wait < bestMin - 1e-6 || (Math.abs(wait - bestMin) <= 1e-6 && used < bestUsed)) {
           bestMin = wait;
-          bestWBox = k;
-          bestMBox = mBoxes;
+          bestShopW = sw;
+          bestShopM = sm;
+          bestWBox = 0;
+          bestMBox = 0;
           bestUsed = used;
         }
-      }
-      // Trim unnecessary extra boxes if waiting time is already 0
-      if (bestMin === 0) {
-        bestWBox = Math.min(bestWBox, maxUsefulW);
-        bestMBox = Math.min(bestMBox, maxUsefulM);
+      } else {
+        for (let k = 0; k <= Math.min(choiceBoxes, maxUsefulW); k++) {
+          const rW = Math.max(0, needW - k * boxSize);
+          const mBoxes = Math.min(choiceBoxes - k, maxUsefulM);
+          const rM = Math.max(0, needM - mBoxes * boxSize);
+          const tW = rW === 0 ? 0 : (rateW > 0 ? (rW / rateW) * 60 : Infinity);
+          const tM = rM === 0 ? 0 : (rateM > 0 ? (rM / rateM) * 60 : Infinity);
+          const wait = Math.max(tW, tM);
+          const used = sw + sm + k + mBoxes;
+          if (wait < bestMin - 1e-6 || (Math.abs(wait - bestMin) <= 1e-6 && used < bestUsed)) {
+            bestMin = wait;
+            bestShopW = sw;
+            bestShopM = sm;
+            bestWBox = k;
+            bestMBox = mBoxes;
+            bestUsed = used;
+          }
+        }
       }
     }
 
-    const remW = Math.max(0, baseNeedW - bestWBox * boxSize);
-    const remM = Math.max(0, baseNeedM - bestMBox * boxSize);
+    const remW = Math.max(0, baseNeedW - bestShopW * packAmt - bestWBox * boxSize);
+    const remM = Math.max(0, baseNeedM - bestShopM * packAmt - bestMBox * boxSize);
     const leftoverChoice = Math.max(0, choiceBoxes - bestWBox - bestMBox);
+    const shopContribUsed = useContribShop ? (orderCost + (bestShopW + bestShopM) * S10_CONTRIB_SHOP.packPrice) : 0;
+    const contribLeft = useContribShop ? Math.max(0, contribPts - shopContribUsed) : 0;
 
     let wait14Min = 0;
     if (c.day1Before14 && bestMin > 0) {
@@ -154,6 +322,13 @@
       bestWBox,
       bestMBox,
       leftoverChoice,
+      useContribShop,
+      buyTwoOrders,
+      orderCost,
+      shopW: bestShopW,
+      shopM: bestShopM,
+      shopContribUsed,
+      contribLeft,
       prodWaitMin: Number.isFinite(bestMin) ? Math.ceil(bestMin) : Infinity,
       wait14Min,
       totalWaitMin,
@@ -194,7 +369,7 @@
     // 阶段二：第 6~8 章 (6~8本 · 7~22级；第6章解锁扫荡！)
     { id: 'c6_b6', stage: 's2', cat: 'build', lv: '6章·5→6本', title: '纯木补繁荣冲6本（280k）', detail: '募兵5→校场5→A营(弓)5→木料仓5/粮仓5→磨坊4/木工坊4/城防4（实达284/280k），升君主殿6级。' },
     { id: 'c6_acad', stage: 's2', cat: 'build', lv: '6章·6本', title: '6本秒建石作坊1 + 石料库1 + 研学馆1', detail: '研学馆1仅耗6.2万资源白拿54k繁荣，是全游戏性价比最高的单级建筑。' },
-    { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2 + 共鸣15 + 白波第1章', detail: '推荐先点「弓兵攻击Ⅰ(5)→骑兵攻击Ⅰ(5)」（兼顾战力与9章20级）；同期完成共鸣15级、技能总等级20级、通关白波挑战第1章。' },
+    { id: 'c6_tech', stage: 's2', cat: 'tech', lv: '6章·科技', title: '科技总级≥2 + 共鸣15 + 白波第1章', detail: '一阶科技耗木+石（非单币种）：弓/骑Ⅰ主力4项总计3.6万木+3.6万石，建完研学馆1可直接无缝起挂；同期完成共鸣15级、技能总等级20级、通关白波挑战第1章。' },
     { id: 'c6_land', stage: 's2', cat: 'land', lv: '6章·解扫荡', title: '扩建2块石场5级 + 解锁扫荡1次', detail: '完成第6章「扩建2块内城石场至5级 + 扫荡内城资源地1次 + 势力值600」。本节点起正式解锁扫荡功能！' },
     { id: 'c67_sweep', stage: 's2', cat: 'sweep', lv: '6~7章·扫荡', title: '扫荡5级地冲11级 → 打内城6级地', detail: '扫荡功能已开！扫荡内城5级地冲11级，随即打内城6级盾/弓地（经验1600），优先扩建1块内城资源地至6级（7章任务）。' },
     { id: 'c7_b7', stage: 's2', cat: 'build', lv: '7章·6→7本', title: '补繁荣冲7本 → 秒升校场7（3将）', detail: '石料库5→石作坊4→B/C营5（377.5/376k）→升7本→秒升校场7解锁第3将满编（当前上阵6名武将）。' },
@@ -206,7 +381,8 @@
     // 阶段三：第 9~12 章 (8~10本 · 22~36级)
     { id: 'c89_land', stage: 's3', cat: 'land', lv: '8~9章·22级', title: '22级打外城8级地 → 势力4200', detail: '8本+4级军事府达标后转外城8级盾/弓地（经验3500、产3900/h），稳步冲第9章势力值4200。' },
     { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '首次真屯尽量从外城8级地开始！', detailPaid: '【已购令】忍住6~7级不乱屯，从外城8级地（3900/h，是5级地的1.86倍）正式开屯石场+林场（石:木≈1:1）。', detailFree: '【免费令】除非令牌快满溢，否则务必憋到8级地再开屯石/木短板，严禁屯粮/铜。' },
-    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '科技总级≥20 + 技能60 + 破贼第5章', detail: '最优顺序：弓兵攻击Ⅰ(5)→骑兵攻击Ⅰ(5)→弓兵防御Ⅰ(5)→骑兵防御Ⅰ(5)＝恰好20级（仅3.6万，双主力+10%攻防！）。极度缺资源时可改点预备征兵Ⅰ(5)+部曲招兵Ⅰ(5)仅7500。' },
+    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '科技总级≥20 + 技能60 + 破贼第5章', detail: '最优顺序：弓/骑攻防Ⅰ各5级＝20级（共3.6万木+3.6万石，双主力+10%攻防！）。极度缺木石时可改点一阶辅助填缝（每项5级仅1250木+3750石）。' },
+    { id: 'sat_shop', stage: 's3', cat: 'build', lv: '周六·商店', title: '周六同盟贡献商店补缺（按需购令）', detail: '刷两天贡献后，若购2个聚义令需先留5600贡献；其余按420贡献/3万换木或石（各限10份=30万），可在上方「⏱ 资源箱/升本计时」内直接勾选测算。' },
     { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '9~10章·27级', title: '扫荡8级冲27级 → 打外城9级+转换', detail: '扫荡外城8级地冲27级，开外城9级地（经验4700）；扩建1块内城地至8级并完成1次内城资源地转换（10章任务）。' },
     { id: 'c910_b9', stage: 's3', cat: 'build', lv: '9~10章·8→9本', title: '冲9本 → 军事府7 + 研学2 + 弓营9', detail: '民居/钱庄7→募兵8/双仓8/双工坊8/粮仓8→A营8/C营7/磨坊7/城防7（590.5/590k）→升9本→秒升军事府7+研学馆2+弓兵营9（二阶弓）。' },
     { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '31级打外城10级地（二阶弓+埋伏）', detail: '必备：二阶弓+找草丛吃「埋伏」天赋+姜维武力≥181；同步完成10章「2队带兵10000」与技能总等级80。' },
@@ -1255,6 +1431,11 @@
     KAIHUANG_STAGES,
     KAIHUANG_STEPS,
     S10_BUILD_COSTS,
+    S10_HERO_EXP,
+    S10_GROUND_EXP,
+    S10_CONTRIB_SHOP,
+    defaultLandMinLv,
+    planLandLevelingRoute,
     calcBuildUpgradePlan,
   };
   if (typeof module !== 'undefined' && module.exports) {
@@ -1275,6 +1456,7 @@
   let guideFilterCat = 'ALL';
   let guideTeamExpanded = false;
   let guideCalcExpanded = false;
+  let guideLandExpanded = false;
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
   let activePool = uiPref.pool || 'main';
@@ -3234,6 +3416,19 @@
       woodBoxes: 0,
       metalBoxes: 0,
       day1Before14: false,
+      useContribShop: false,
+      contribPts: 14000,
+      buyTwoOrders: true,
+    };
+  }
+
+  function defaultKaihuangLandPlan() {
+    return {
+      startLv: 1,
+      targetLv: 42,
+      crossLevelEnabled: true,
+      crossLevelUnlockLv: 3,
+      minLv: defaultLandMinLv(),
     };
   }
 
@@ -3244,6 +3439,7 @@
       deleted: {},
       undoStack: [],
       calc: defaultKaihuangCalc(),
+      landPlan: defaultKaihuangLandPlan(),
     };
   }
 
@@ -3270,6 +3466,13 @@
             deleted,
             undoStack,
             calc: p.calc && typeof p.calc === 'object' ? { ...defaultKaihuangCalc(), ...p.calc } : defaultKaihuangCalc(),
+            landPlan: p.landPlan && typeof p.landPlan === 'object'
+              ? {
+                  ...defaultKaihuangLandPlan(),
+                  ...p.landPlan,
+                  minLv: normalizeLandMinLv(p.landPlan.minLv),
+                }
+              : defaultKaihuangLandPlan(),
           };
           return kaihuangState;
         }
@@ -3447,6 +3650,8 @@
   function renderGuideTab() {
     const ks = loadKaihuangState();
     if (!ks.calc) ks.calc = defaultKaihuangCalc();
+    if (!ks.landPlan) ks.landPlan = defaultKaihuangLandPlan();
+    ks.landPlan.minLv = normalizeLandMinLv(ks.landPlan.minLv);
     const headerEl = document.getElementById('guideHeaderCard');
     const listEl = document.getElementById('guideList');
     if (!headerEl || !listEl) return;
@@ -3474,6 +3679,7 @@
           <div class="kh-toolbar-btns">
             <button type="button" class="mini-btn" id="btnKhToggleTeam">${guideTeamExpanded ? '收起速查 ▲' : '阵容/科技速查 ▼'}</button>
             <button type="button" class="mini-btn" id="btnKhToggleCalc">${guideCalcExpanded ? '收起计时 ▲' : '⏱ 资源箱/升本计时'}</button>
+            <button type="button" class="mini-btn" id="btnKhToggleLand">${guideLandExpanded ? '收起打地 ▲' : '🗺 跨级打地规划'}</button>
           </div>
           <div class="kh-toolbar-btns">
             <button type="button" class="mini-btn" id="btnKhUndo" ${ks.undoStack.length ? '' : 'disabled'}>↶ 撤销</button>
@@ -3485,7 +3691,7 @@
           <div class="kh-team-box">
             <div><strong>1队（弓主力）</strong>：诸葛亮 + 姜维<span class="kh-dim">(主1技能)</span> + 庞统<span class="kh-dim">(主2技能)</span> · 13级前打<strong>盾/弓</strong>，13级后可转贾诩/司马懿打盾盾。</div>
             <div><strong>2队（骑副队）</strong>：马超<span class="kh-dim">(主2副1)</span> + 典韦<span class="kh-dim">(主2副1)</span> + 曹操<span class="kh-dim">(主2副1)</span> · 天赋：<strong>伐异 · 埋伏 · 兵势 · 守卫</strong>。</div>
-            <div style="margin-top:3px;"><strong>科技最优顺序</strong>：弓骑Ⅰ(20级) → 补盾Ⅰ/集火Ⅰ(35级) → 弓骑Ⅱ(55级) → 补盾Ⅱ/集火Ⅱ(70级) → 弓骑Ⅲ(90级) → <strong>辅助Ⅰ/Ⅱ低价凑满100级</strong>。</div>
+            <div style="margin-top:3px;"><strong>科技消耗与起挂节奏</strong>：一阶耗<strong>木+石</strong>（弓骑Ⅰ主力4项仅3.6万木+3.6万石，6章建1级研学馆即刻无缝挂）；二/三阶耗<strong>木+石+铜</strong>（二阶军事单满4.5万三资，三阶10万三资），冲关键本/军事府前先保建筑，缺级数用一阶辅助（1250木+3750石/5级）填缝；研学馆本身卡主线升。</div>
             <div class="kh-jw-strip">
               <span class="kh-jw-pill">10-11地 ≥181武</span>
               <span class="kh-jw-pill">12地 ≥191武</span>
@@ -3519,20 +3725,57 @@
               <label><span>专用石箱(个)</span><input type="number" min="0" id="khCMBox" value="${ks.calc.metalBoxes}" /></label>
             </div>
             <label class="kh-calc-chk"><input type="checkbox" id="khC14" ${ks.calc.day1Before14 ? 'checked' : ''} /><span>首日未到 14:00（叠加距今日 14:00 起产等待）</span></label>
+            <div class="kh-shop-box">
+              <label class="kh-calc-chk"><input type="checkbox" id="khCShop" ${ks.calc.useContribShop ? 'checked' : ''} /><span>计入周六同盟贡献商店（420贡献/3万，木/石各限30万）</span></label>
+              <div class="kh-shop-row" id="khCShopRow" style="${ks.calc.useContribShop ? '' : 'display:none;'}">
+                <label><span>可用贡献(2天)</span><input type="number" step="100" min="0" id="khCContrib" value="${ks.calc.contribPts}" /></label>
+                <label class="kh-calc-chk" style="margin-top:14px;"><input type="checkbox" id="khCOrders" ${ks.calc.buyTwoOrders !== false ? 'checked' : ''} /><span>买2个聚义令(-5600)</span></label>
+              </div>
+            </div>
             <div class="kh-calc-res" id="khCalcResult"></div>
           </div>
-        ` : (!guideTeamExpanded ? `<div class="hint-text" style="margin:0;">首日14:00起产 · 6章解扫荡 · 5章放地省令首屯8级 · <strong>右滑删去</strong>/点击打勾</div>` : '')}
+        ` : ''}
+        ${guideLandExpanded ? `
+          <div class="kh-land-panel" id="khLandPanel">
+            <div class="kh-land-top">
+              <div class="kh-pair" style="font-size:11px;color:var(--muted);">
+                <span>Lv</span><input type="number" id="khLStart" min="1" max="49" value="${ks.landPlan.startLv}" style="width:44px;" />
+                <span>→</span><input type="number" id="khLTarget" min="2" max="50" value="${ks.landPlan.targetLv}" style="width:44px;" />
+              </div>
+              <label class="kh-calc-chk"><input type="checkbox" id="khLCross" ${ks.landPlan.crossLevelEnabled !== false ? 'checked' : ''} /><span>跨级打地</span></label>
+              <div class="kh-pair" style="font-size:10.5px;color:var(--muted);">
+                <span>解锁</span><input type="number" id="khLUnlock" min="1" max="50" value="${ks.landPlan.crossLevelUnlockLv}" style="width:40px;" /><span>级</span>
+              </div>
+              <button type="button" class="mini-btn" id="btnKhLReset">恢复S10-11</button>
+            </div>
+            <div class="hint-text" style="margin:0;font-size:10.5px;">输入各级地所需最低武将等级（<strong>0=跳过</strong>），修改即自动重算路线并保存：</div>
+            <div class="kh-land-grid">
+              ${Array.from({ length: 15 }, (_, i) => i + 1).map((lv) => `
+                <label class="kh-land-cell">
+                  <span>${lv}级地<em class="kh-dim">(${S10_GROUND_EXP[lv].zone[0]})</em></span>
+                  <input type="number" min="0" max="50" data-landlv="${lv}" value="${ks.landPlan.minLv[lv]}" placeholder="跳过" />
+                </label>
+              `).join('')}
+            </div>
+            <div class="kh-land-res" id="khLandResult"></div>
+          </div>
+        ` : ''}
+        ${(!guideTeamExpanded && !guideCalcExpanded && !guideLandExpanded) ? `<div class="hint-text" style="margin:0;">首日14:00起产 · 6章解扫荡 · 5章放地省令首屯8级 · <strong>右滑删去</strong>/点击打勾</div>` : ''}
       </div>`;
 
     headerEl.querySelector('#btnKhPaid').onclick = () => { ks.boughtOrder = true; saveKaihuangState(); renderGuideTab(); };
     headerEl.querySelector('#btnKhFree').onclick = () => { ks.boughtOrder = false; saveKaihuangState(); renderGuideTab(); };
     headerEl.querySelector('#btnKhToggleTeam').onclick = () => { guideTeamExpanded = !guideTeamExpanded; renderGuideTab(); };
     headerEl.querySelector('#btnKhToggleCalc').onclick = () => { guideCalcExpanded = !guideCalcExpanded; renderGuideTab(); };
+    headerEl.querySelector('#btnKhToggleLand').onclick = () => { guideLandExpanded = !guideLandExpanded; renderGuideTab(); };
     headerEl.querySelector('#btnKhUndo').onclick = khUndo;
 
     if (guideCalcExpanded) {
       const resEl = headerEl.querySelector('#khCalcResult');
+      const shopRowEl = headerEl.querySelector('#khCShopRow');
       const updateCalc = () => {
+        const useShop = !!headerEl.querySelector('#khCShop').checked;
+        if (shopRowEl) shopRowEl.style.display = useShop ? '' : 'none';
         ks.calc = {
           bt: Number(headerEl.querySelector('#khCBt').value) || 1,
           fromLv: Number(headerEl.querySelector('#khCFrom').value) || 0,
@@ -3546,11 +3789,17 @@
           woodBoxes: Number(headerEl.querySelector('#khCWBox').value) || 0,
           metalBoxes: Number(headerEl.querySelector('#khCMBox').value) || 0,
           day1Before14: !!headerEl.querySelector('#khC14').checked,
+          useContribShop: useShop,
+          contribPts: Number(headerEl.querySelector('#khCContrib').value) || 0,
+          buyTwoOrders: !!headerEl.querySelector('#khCOrders').checked,
         };
         saveKaihuangState();
         const r = calcBuildUpgradePlan(ks.calc);
         const whNote = (r.minWoodWh > 1 || r.minMetalWh > 1)
           ? `<div class="kh-dim" style="margin-top:3px;">📦 防卡仓要求：木料仓 ≥ <strong>${r.minWoodWh}级</strong> · 石料库 ≥ <strong>${r.minMetalWh}级</strong></div>`
+          : '';
+        const shopNote = r.useContribShop
+          ? `<div>贡献商店：${r.buyTwoOrders ? `留<strong>5600</strong>买2令 + ` : ''}木 <strong>${r.shopW}</strong>份(${r.shopW * 3}万) + 石 <strong>${r.shopM}</strong>份(${r.shopM * 3}万)（结余 ${r.contribLeft} 贡献）</div>`
           : '';
         const boxNote = (r.bestWBox > 0 || r.bestMBox > 0 || r.leftoverChoice > 0)
           ? `<div>自选箱最优分配：开木 <strong>${r.bestWBox}</strong> 个 + 开石 <strong>${r.bestMBox}</strong> 个${r.leftoverChoice > 0 ? `（结余 ${r.leftoverChoice} 个）` : ''}</div>`
@@ -3558,12 +3807,13 @@
         const d14Note = r.wait14Min > 0 ? `（含距14:00起产等待 ${fmtDurationMin(r.wait14Min)}）` : '';
         resEl.innerHTML = `
           <div><strong>${escHtml(r.name)} ${r.fromLv}→${r.toLv}</strong> 需木 <strong>${fmtWan(r.totalW)}</strong> · 石 <strong>${fmtWan(r.totalM)}</strong></div>
+          ${shopNote}
           ${boxNote}
-          <div>开箱后仍缺：木 <strong>${fmtWan(r.remW)}</strong> · 石 <strong>${fmtWan(r.remM)}</strong></div>
+          <div>补齐后仍缺：木 <strong>${fmtWan(r.remW)}</strong> · 石 <strong>${fmtWan(r.remM)}</strong></div>
           <div style="margin-top:3px;">预计升级等待：<strong style="color:var(--gold);font-size:13px;">${fmtDurationMin(r.totalWaitMin)}</strong> ${d14Note}</div>
           ${whNote}`;
       };
-      ['#khCBt', '#khCFrom', '#khCTo', '#khCW', '#khCM', '#khCRW', '#khCRM', '#khCChoice', '#khCBoxSz', '#khCWBox', '#khCMBox', '#khC14'].forEach((sel) => {
+      ['#khCBt', '#khCFrom', '#khCTo', '#khCW', '#khCM', '#khCRW', '#khCRM', '#khCChoice', '#khCBoxSz', '#khCWBox', '#khCMBox', '#khC14', '#khCShop', '#khCContrib', '#khCOrders'].forEach((sel) => {
         const el = headerEl.querySelector(sel);
         if (el) { el.oninput = updateCalc; el.onchange = updateCalc; }
       });
@@ -3577,6 +3827,63 @@
         };
       });
       updateCalc();
+    }
+
+    if (guideLandExpanded) {
+      const landResEl = headerEl.querySelector('#khLandResult');
+      const updateLand = () => {
+        const minLv = {};
+        headerEl.querySelectorAll('[data-landlv]').forEach((inp) => {
+          const lv = Number(inp.dataset.landlv);
+          const v = inp.value === '' ? 0 : Number(inp.value);
+          minLv[lv] = Number.isFinite(v) ? Math.max(0, Math.min(50, Math.floor(v))) : 0;
+        });
+        ks.landPlan = {
+          startLv: Math.max(1, Math.min(49, Number(headerEl.querySelector('#khLStart').value) || 1)),
+          targetLv: Math.max(2, Math.min(50, Number(headerEl.querySelector('#khLTarget').value) || 42)),
+          crossLevelEnabled: !!headerEl.querySelector('#khLCross').checked,
+          crossLevelUnlockLv: Math.max(1, Math.min(50, Number(headerEl.querySelector('#khLUnlock').value) || 3)),
+          minLv: normalizeLandMinLv(minLv),
+        };
+        saveKaihuangState();
+        const plan = planLandLevelingRoute(ks.landPlan.minLv, ks.landPlan);
+        const rowsHtml = plan.steps.map((s) => `
+          <div class="kh-land-row">
+            <div class="kh-land-main">
+              <strong>Lv${s.fromLv}→${s.toLv}</strong>
+              <span class="kh-land-act">打 <strong style="color:var(--gold);">${s.tiles}</strong> 块 <strong>${s.landLv}级地</strong>(${s.zone})</span>
+              <span class="kh-dim">${s.energy}体</span>
+            </div>
+            <div class="kh-land-sub">
+              <span>+${s.expPerTile}/块 · ${s.sweepHint}</span>
+              ${s.overExpLimit ? `<span class="kh-warn-badge">超衰减线&gt;${s.expLimit}</span>` : ''}
+            </div>
+          </div>`).join('');
+        landResEl.innerHTML = `
+          <div class="kh-land-sum">
+            总计打 <strong>${plan.totalTiles}</strong> 块地 · 耗 <strong style="color:var(--gold);">${plan.totalEnergy}</strong> 体力
+            <span class="kh-dim">（${plan.crossLevelEnabled ? `跨级@${plan.crossLevelUnlockLv}级起` : '逐级推进'}）</span>
+          </div>
+          ${rowsHtml || '<div class="kh-dim">当前起始等级已达目标等级。</div>'}`;
+      };
+      ['#khLStart', '#khLTarget', '#khLCross', '#khLUnlock'].forEach((sel) => {
+        const el = headerEl.querySelector(sel);
+        if (el) { el.oninput = updateLand; el.onchange = updateLand; }
+      });
+      headerEl.querySelectorAll('[data-landlv]').forEach((el) => {
+        el.oninput = updateLand;
+        el.onchange = updateLand;
+      });
+      const rstLand = headerEl.querySelector('#btnKhLReset');
+      if (rstLand) {
+        rstLand.onclick = () => {
+          ks.landPlan = defaultKaihuangLandPlan();
+          saveKaihuangState();
+          renderGuideTab();
+          showToast('已恢复 S10-11 默认打地门槛');
+        };
+      }
+      updateLand();
     }
     const rstDelBtn = headerEl.querySelector('#btnKhRestore');
     if (rstDelBtn) {
