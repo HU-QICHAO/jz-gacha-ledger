@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.4.1';
+  const APP_VERSION = '1.5.0';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -823,6 +823,7 @@
   let activeRoleFilter = uiPref.heroRoleFilter || 'ALL';
   let heroSortBy = uiPref.heroSortBy || 'default';
   let heroSortDir = uiPref.heroSortDir || 'desc';
+  let heroViewMode = uiPref.heroViewMode || 'grid';
   let lastRenderedHeroOrder = [];
   let activeHistFilter = 'ALL';
   let zyMode = uiPref.zyMode || 'pure'; // 'pure' | 'plus10'
@@ -1165,6 +1166,7 @@
         heroRoleFilter: activeRoleFilter,
         heroSortBy,
         heroSortDir,
+        heroViewMode,
       }));
     } catch {}
   }
@@ -1791,6 +1793,15 @@
         renderHeroesTab();
       };
     }
+    const viewModeBtn = document.getElementById('btnHeroViewMode');
+    if (viewModeBtn) {
+      viewModeBtn.textContent = heroViewMode === 'grid' ? '列表' : '卡册';
+      viewModeBtn.onclick = () => {
+        heroViewMode = heroViewMode === 'grid' ? 'list' : 'grid';
+        saveUiPref();
+        renderHeroesTab();
+      };
+    }
 
     const teamRank = (teamStr) => {
       const m = String(teamStr || '').match(/^(\d)队/);
@@ -1867,38 +1878,80 @@
     const countBadge = document.getElementById('heroCountBadge');
     if (countBadge) countBadge.textContent = `${list.length}/${s.heroes.length}`;
 
-    document.getElementById('heroList').innerHTML = list.map((h) => {
-      const rc = heroRedCards(h);
-      const bStr = h.owned ? `${h.bodyStar}红${h.bodyShards}符` : '未招募';
-      const kStr = h.hasBook ? `${h.bookStar}星${h.bookShards}卷` : '无书';
-      const cx = heroCodex && heroCodex[String(h.id)];
-      const gradeTag = cx && cx.soldierGradeText ? ` · ${cx.soldierGradeText}` : '';
-      const hasWupo = !!(cx && cx.wupo);
-      const maxed = isHeroAllMaxed(h.owned, h.bodyStar, h.hasBook, h.bookStar, !!h.hasWeapon, h.weaponStar || 0, hasWupo, h.wupoLevel || 0);
-      const extraTags = [];
-      if (maxed) extraTags.push('<span class="mini-tag max">🔥全满</span>');
-      if (h.hasWeapon) extraTags.push(`<span class="mini-tag wp">专武${h.weaponStar || 0}★</span>`);
-      if (hasWupo && (h.wupoLevel || 0) > 0) extraTags.push(`<span class="mini-tag wupo">武魄${WUPO_LEVEL_LABELS[h.wupoLevel || 0]}</span>`);
-      else if (hasWupo) extraTags.push('<span class="mini-tag wupo">可开武魄</span>');
-      return `<div class="hero-item ${maxed ? 'max-burn' : ''}" data-hero="${escHtml(h.name)}">
-        <div class="hero-left">
-          ${avatarImgHtml(h.id, h.name, 'hero-avatar')}
-          <div style="min-width:0;">
-            <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${h.faction}·${h.tier}</span></div>
-            <div class="hero-sub">${escHtml(h.team)}${escHtml(gradeTag)}</div>
-            ${extraTags.length ? `<div class="hero-tag-row">${extraTags.join('')}</div>` : ''}
-          </div>
-        </div>
-        <div class="hero-right">
-          <div class="hero-red">${rc.red}红 / ${rc.cards}张</div>
-          <div class="hero-parts">${bStr} · ${kStr}</div>
-        </div>
-      </div>`;
-    }).join('');
+    const facClsMap = { '魏': 'wei', '蜀': 'shu', '吴': 'wu', '群': 'qun' };
+    const heroListEl = document.getElementById('heroList');
+    heroListEl.classList.toggle('hero-grid', heroViewMode === 'grid');
 
-    document.querySelectorAll('#heroList .hero-item').forEach((el) => {
-      el.onclick = () => openHeroDetailModal(el.dataset.hero);
-    });
+    if (heroViewMode === 'grid') {
+      heroListEl.innerHTML = list.map((h) => {
+        const cx = heroCodex && heroCodex[String(h.id)];
+        const hasWupo = !!(cx && cx.wupo);
+        const maxed = isHeroAllMaxed(h.owned, h.bodyStar, h.hasBook, h.bookStar, !!h.hasWeapon, h.weaponStar || 0);
+        const facCls = facClsMap[h.faction] || 'qun';
+        const litStars = h.owned ? Math.max(0, Math.min(5, Number(h.bodyStar) || 0)) : 0;
+        let starsHtml = '';
+        for (let i = 0; i < 5; i++) {
+          starsHtml += i < litStars ? '<span class="st-on">★</span>' : '<span class="st-off">★</span>';
+        }
+        const seasonTag = cx && cx.season > 1 ? `<span class="hcard-season">S${cx.season}</span>` : '';
+        const wpMax = h.hasWeapon && (h.weaponStar || 0) >= 5;
+        const bkMax = h.hasBook && (h.bookStar || 0) >= 5;
+        const wupoLv = h.wupoLevel || 0;
+        return `<div class="hero-card ${maxed ? 'is-maxed' : ''} ${!h.owned ? 'unowned' : ''}" data-hero="${escHtml(h.name)}">
+          <img class="hcard-img" src="${getPortraitSrc(h.id)}" alt="${escHtml(h.name)}" loading="lazy" onerror="this.style.opacity='0.2'" />
+          <div class="burn-top-flare"></div>
+          <div class="burn-edge-flow"></div>
+          <div class="hcard-tl">
+            <span class="hcard-fac fac-${facCls}">${escHtml(h.faction)}</span>
+            ${seasonTag}
+          </div>
+          <div class="hcard-slots">
+            <span class="hslot ${wpMax ? 'max' : ''}">⚔${h.hasWeapon ? (h.weaponStar || 0) : 0}</span>
+            <span class="hslot ${bkMax ? 'max' : ''}">书${h.hasBook ? h.bookStar : '-'}</span>
+            ${hasWupo && wupoLv > 0 ? `<span class="hslot wupo">魄${wupoLv === 1 ? '激' : wupoLv - 1}</span>` : ''}
+          </div>
+          <div class="hcard-footer">
+            <div class="hcard-stars">${starsHtml}</div>
+            <div class="hcard-name">${escHtml(h.name)}</div>
+          </div>
+        </div>`;
+      }).join('');
+      heroListEl.querySelectorAll('.hero-card').forEach((el) => {
+        el.onclick = () => openHeroDetailModal(el.dataset.hero);
+      });
+    } else {
+      heroListEl.innerHTML = list.map((h) => {
+        const rc = heroRedCards(h);
+        const bStr = h.owned ? `${h.bodyStar}红${h.bodyShards}符` : '未招募';
+        const kStr = h.hasBook ? `${h.bookStar}星${h.bookShards}卷` : '无书';
+        const cx = heroCodex && heroCodex[String(h.id)];
+        const gradeTag = cx && cx.soldierGradeText ? ` · ${cx.soldierGradeText}` : '';
+        const hasWupo = !!(cx && cx.wupo);
+        const maxed = isHeroAllMaxed(h.owned, h.bodyStar, h.hasBook, h.bookStar, !!h.hasWeapon, h.weaponStar || 0);
+        const extraTags = [];
+        if (maxed) extraTags.push('<span class="mini-tag max">全满</span>');
+        if (h.hasWeapon) extraTags.push(`<span class="mini-tag wp">专武${h.weaponStar || 0}★</span>`);
+        if (hasWupo && (h.wupoLevel || 0) > 0) extraTags.push(`<span class="mini-tag wupo">武魄${WUPO_LEVEL_LABELS[h.wupoLevel || 0]}</span>`);
+        else if (hasWupo) extraTags.push('<span class="mini-tag wupo">可开武魄</span>');
+        return `<div class="hero-item ${maxed ? 'max-burn' : ''}" data-hero="${escHtml(h.name)}">
+          <div class="hero-left">
+            ${avatarImgHtml(h.id, h.name, 'hero-avatar')}
+            <div style="min-width:0;">
+              <div class="hero-name">${escHtml(h.name)}<span class="badge ${h.tier === '皇' ? 'badge-gold' : 'badge-muted'}">${h.faction}·${h.tier}</span></div>
+              <div class="hero-sub">${escHtml(h.team)}${escHtml(gradeTag)}</div>
+              ${extraTags.length ? `<div class="hero-tag-row">${extraTags.join('')}</div>` : ''}
+            </div>
+          </div>
+          <div class="hero-right">
+            <div class="hero-red">${rc.red}红 / ${rc.cards}张</div>
+            <div class="hero-parts">${bStr} · ${kStr}</div>
+          </div>
+        </div>`;
+      }).join('');
+      heroListEl.querySelectorAll('.hero-item').forEach((el) => {
+        el.onclick = () => openHeroDetailModal(el.dataset.hero);
+      });
+    }
   }
 
   function fmtTokenVal(v, isPct) {
@@ -2177,16 +2230,23 @@
         ? codexItems.map(buildSkillCardHtml).join('')
         : (codexItems.find((x) => x.key === selectedItemKey) ? buildSkillCardHtml(codexItems.find((x) => x.key === selectedItemKey)) : '');
 
+      const facClsMap = { '魏': 'wei', '蜀': 'shu', '吴': 'wu', '群': 'qun' };
+      const pFacCls = facClsMap[cx.belong] || 'qun';
+      const pSeason = cx.season > 1 ? `<span class="hcard-season">S${cx.season}</span>` : '';
       return `
         <div class="hero-stage">
           <div class="portrait-frame ${maxed ? 'is-maxed' : ''}" id="pvPortraitFrame">
             <img class="portrait-img" src="${portraitSrc}" alt="${escHtml(h.name)}" onerror="this.style.opacity='0.25'" />
-            <div class="portrait-fx-flame" style="background-image:url('${flameSrc}')"></div>
-            <div class="portrait-fx-ember" style="background-image:url('${emberSrc}')"></div>
-            <span class="portrait-max-badge">🔥 全满</span>
+            <div class="burn-top-flare"></div>
+            <div class="burn-edge-flow"></div>
+            <div class="hcard-tl">
+              <span class="hcard-fac fac-${pFacCls}">${escHtml(cx.belong)}</span>
+              ${pSeason}
+            </div>
+            <span class="portrait-max-badge">全满</span>
             <div class="portrait-overlay">
               <div class="portrait-name">${escHtml(h.name)}</div>
-              <div class="portrait-sub">${escHtml(cx.belong)}·${escHtml(cx.gradientLabel)}${cx.season ? ` · S${cx.season}` : ''}</div>
+              <div class="portrait-sub">${escHtml(cx.belong)}·${escHtml(cx.gradientLabel)}</div>
             </div>
           </div>
           <div class="hero-stage-info">
