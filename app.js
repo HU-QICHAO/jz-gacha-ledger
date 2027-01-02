@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.6.3';
+  const APP_VERSION = '1.6.4';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -577,10 +577,6 @@
       } else if (ev.type === 'zhulu_claim') {
         if (ev.milestone === 200 && !pools.zhulu.claimed200 && pools.zhulu.draws >= 200) {
           pools.zhulu.claimed200 = true;
-          if (ev.addXiahouDun && heroMap['夏侯惇']) {
-            applyDropToHero(heroMap, '夏侯惇', 'body', 10, true, true);
-            applyDropToHero(heroMap, '夏侯惇', 'book', 10, true, true);
-          }
         }
         if (ev.milestone === 300 && !pools.zhulu.claimed300 && pools.zhulu.draws >= 300) {
           pools.zhulu.claimed300 = true;
@@ -1706,26 +1702,21 @@
           <div class="pity-card single zhulu">
             <div class="pity-label">S10 逐鹿英豪卡池（300抽重置）</div>
             <div class="pity-value">${zd}</div>
-            <div class="pity-meta">200抽夏侯惇1+1 ${s.pools.zhulu.claimed200 ? '✅已领' : '⏳未领'} · 300抽通用兵书10卷 ${s.pools.zhulu.claimed300 ? '✅已领' : '⏳未领'}</div>
+            <div class="pity-meta">300抽通用兵书10卷 ${s.pools.zhulu.claimed300 ? '✅已领' : '⏳未领'}</div>
             <div class="progress-track"><div class="progress-fill fill-green" style="width:${pct}%"></div></div>
           </div>
         </div>`;
       dropRow.innerHTML = `
         <button class="drop-btn drop-btn-green" id="btnZhuluDrop">逐鹿出货</button>
-        <button class="drop-btn drop-btn-emp" id="btnZhuluClaim">${s.pools.zhulu.claimed300 ? '300抽已领' : '领200/300节点'}</button>`;
+        <button class="drop-btn drop-btn-emp" id="btnZhuluClaim">${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽节点'}</button>`;
       document.getElementById('btnZhuluDrop').onclick = () => openDropModal('zhulu', 'all');
       document.getElementById('btnZhuluClaim').onclick = () => {
         const zdNow = s.pools.zhulu.draws;
-        const can200 = zdNow >= 200 && !s.pools.zhulu.claimed200;
         const can300 = zdNow >= 300 && !s.pools.zhulu.claimed300;
-        openModal('领取逐鹿累计节点', `
-          <div class="hint-text" style="margin-bottom:10px;">当前逐鹿累计 <strong>${zdNow}</strong> 抽（需满 200 / 300 抽才可领取）。</div>
-          <div class="btn-grid-2">
-            <button class="btn btn-outline" id="mClaim200" ${can200 ? '' : 'disabled'}>${s.pools.zhulu.claimed200 ? '200抽已领' : '领200抽(夏侯惇1+1)'}</button>
-            <button class="btn btn-primary" id="mClaim300" ${can300 ? '' : 'disabled'}>${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽(+1通用书)'}</button>
-          </div>
+        openModal('领取逐鹿300抽节点', `
+          <div class="hint-text" style="margin-bottom:10px;">当前逐鹿累计 <strong>${zdNow}</strong> 抽（需满 300 抽才可领取）。</div>
+          <button class="btn btn-primary btn-full" id="mClaim300" ${can300 ? '' : 'disabled'}>${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽(+1通用书)'}</button>
         `, (body) => {
-          body.querySelector('#mClaim200').onclick = () => { if (!can200) return; commitEvent({ type: 'zhulu_claim', milestone: 200, addXiahouDun: true }); closeModal(); showToast('已领200抽：夏侯惇本体+兵书(1+1)'); };
           body.querySelector('#mClaim300').onclick = () => { if (!can300) return; commitEvent({ type: 'zhulu_claim', milestone: 300, addUniversalBox: true }); closeModal(); showToast('通用核心自选 +1（可直接点周瑜）'); };
         });
       };
