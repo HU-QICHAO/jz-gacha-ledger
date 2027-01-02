@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.0.1';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -3612,6 +3612,17 @@
       return '与当前库存一致';
     }
 
+    function buildGradePillsHtml(gradeText) {
+      const str = String(gradeText || '');
+      const parts = [];
+      for (const name of ['盾', '弓', '骑']) {
+        const m = str.match(new RegExp(name + '([SABC])'));
+        const g = m ? m[1] : 'C';
+        parts.push(`<div class="ig-grade-pill g-${g.toLowerCase()}"><span>${name}兵</span><span class="ig-grade-letter">${g}</span></div>`);
+      }
+      return parts.join('');
+    }
+
     function buildCodexHtml() {
       if (!cx) return '<div class="hint-text">暂未加载该武将图鉴数据。</div>';
       const effHasBook = !!(h.hasBook || pvBook > 0);
@@ -3619,44 +3630,49 @@
       const pa = calcPreviewAttrs(cx, pvBody, pvBook);
       const maxed = isHeroAllMaxed(true, pvBody, effHasBook, pvBook, effHasWp, effHasWp ? pvWp : 0);
 
-      const equipItems = codexItems.filter((it) => it.kind === 'book' || it.kind === 'weapon' || it.kind === 'wupo');
-      const skillItems = codexItems.filter((it) => it.kind !== 'book' && it.kind !== 'weapon' && it.kind !== 'wupo');
-      const equipHtml = equipItems.length ? `
-        <div class="ig-equip-tray ${cx.wupo ? 'has-wupo' : ''}">
-          ${equipItems.map((it) => {
-            const cls = it.kind === 'book' ? 'is-bk' : (it.kind === 'weapon' ? 'is-wp' : 'is-wupo');
-            const locked = (it.kind === 'book' && !effHasBook) || (it.kind === 'weapon' && !effHasWp) || (it.kind === 'wupo' && pvWupo === 0);
-            const activeCls = (!expandAll && it.key === selectedItemKey) ? 'active' : '';
-            const subTxt = it.kind === 'book'
-              ? (effHasBook ? `兵书 ${pvBook}★` : '兵书 未开')
-              : (it.kind === 'weapon'
-                ? (!effHasBook ? '需先开兵书' : (effHasWp ? `专武 ${pvWp}★` : '专武 未开'))
-                : (pvWupo === 0 ? '武魄 未激' : `武魄 ${WUPO_LEVEL_LABELS[pvWupo]}`));
-            return `<button type="button" class="ig-equip-slot ${cls} ${locked ? 'is-locked' : ''} ${activeCls}" data-citem="${it.key}">
-              ${codexIconHtml(it.iconKey, it.kind === 'wupo' ? 'codex-icon-wupo' : (it.kind === 'weapon' ? 'codex-icon-wp' : 'codex-icon-book'))}
-              <div class="ig-equip-meta">
-                <span class="ig-equip-name">${escHtml(it.title)}</span>
-                <span class="ig-equip-sub" data-cbadge="${it.key}">${subTxt}</span>
-              </div>
-            </button>`;
-          }).join('')}
-        </div>` : '';
+      const weaponIt = codexItems.find((it) => it.kind === 'weapon') || null;
+      const bookIt = codexItems.find((it) => it.kind === 'book') || null;
+      const wupoIt = codexItems.find((it) => it.kind === 'wupo') || null;
+      const activeSkills = codexItems.filter((it) => it.kind === 'skill');
+      const extraBookSkills = codexItems.filter((it) => it.kind === 'bookSkill');
 
-      const barBtns = skillItems.map((it) => {
-        const iconEl = codexIconHtml(it.iconKey, it.isBook ? 'codex-icon-book' : '');
-        const activeCls = (!expandAll && it.key === selectedItemKey) ? 'active' : '';
-        return `<button type="button" class="cicon-btn ${activeCls}" data-citem="${it.key}">
-          ${iconEl}
-          <span class="cicon-lbl">${escHtml(it.shortLbl)}</span>
-          <span class="cicon-badge" data-cbadge="${it.key}">${escHtml(getItemBadge(it))}</span>
-        </button>`;
-      }).join('');
+      const wpCardHtml = weaponIt ? `
+        <button type="button" class="ig-wp-card ${!effHasWp ? 'is-locked' : ''} ${(!expandAll && selectedItemKey === 'weapon') ? 'active' : ''}" data-citem="weapon" id="igWpCard">
+          <span class="ig-wp-tag">专属</span>
+          ${codexIconHtml(weaponIt.iconKey, 'ig-wp-ico')}
+          ${!effHasWp ? '<span class="ig-wp-lock" id="igWpLock">🔒</span>' : ''}
+          <span class="ig-wp-lv" id="igWpLv">${effHasWp ? `+${pvWp}` : (!effHasBook ? '未开书' : '未开')}</span>
+          <span class="ig-wp-name">${escHtml(weaponIt.title)}</span>
+        </button>` : `<div class="ig-wp-card is-locked"><span class="ig-wp-name">无专武</span></div>`;
+
+      const rowBtns = [
+        ...activeSkills.map((it) => {
+          const lvBadge = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 0 ? `1→${it.raw.levelMax}` : `${pvSkillLv}`);
+          return `<button type="button" class="ig-sk-btn ${(!expandAll && it.key === selectedItemKey) ? 'active' : ''}" data-citem="${it.key}" title="${escHtml(it.title)}">
+            ${codexIconHtml(it.iconKey, '')}
+            <span class="ig-sk-lv" data-cbadge="${it.key}">${lvBadge}</span>
+          </button>`;
+        }),
+        ...(bookIt ? [`<button type="button" class="ig-sk-btn is-book-circle ${!effHasBook ? 'is-locked' : ''} ${(!expandAll && bookIt.key === selectedItemKey) ? 'active' : ''}" data-citem="${bookIt.key}" title="${escHtml(bookIt.title)}">
+          ${codexIconHtml(bookIt.iconKey, '')}
+          <span class="ig-sk-lv" data-cbadge="${bookIt.key}">${effHasBook ? `${pvBook}★` : '未开'}</span>
+        </button>`] : []),
+        ...extraBookSkills.map((it) => `<button type="button" class="ig-sk-btn is-book-circle ${!effHasBook ? 'is-locked' : ''} ${(!expandAll && it.key === selectedItemKey) ? 'active' : ''}" data-citem="${it.key}" title="${escHtml(it.title)}">
+          ${codexIconHtml(it.iconKey, '')}
+          <span class="ig-sk-lv" data-cbadge="${it.key}">兵书技</span>
+        </button>`),
+        ...(wupoIt ? [`<button type="button" class="ig-sk-btn is-wupo-btn ${pvWupo === 0 ? 'is-locked' : ''} ${(!expandAll && wupoIt.key === selectedItemKey) ? 'active' : ''}" data-citem="${wupoIt.key}" title="${escHtml(wupoIt.title)}">
+          ${codexIconHtml('wupo_emblem', '')}
+          <span class="ig-sk-lv" data-cbadge="${wupoIt.key}">${pvWupo === 0 ? '未激' : WUPO_LEVEL_LABELS[pvWupo]}</span>
+        </button>`] : []),
+      ].join('');
+
       const panelHtml = expandAll
         ? codexItems.map(buildSkillCardHtml).join('')
         : (codexItems.find((x) => x.key === selectedItemKey) ? buildSkillCardHtml(codexItems.find((x) => x.key === selectedItemKey)) : '');
 
       return `
-        <div class="hero-stage">
+        <div class="ig-detail-head">
           <div class="portrait-frame ${maxed ? 'is-maxed' : ''}" id="pvPortraitFrame">
             ${renderInGameCardClipHtml({
               id: h.id,
@@ -3674,27 +3690,37 @@
               isDetail: true,
             })}
           </div>
-          <div class="hero-stage-info">
+          <div class="ig-detail-head-info">
             <div class="star-lines">
               <div class="star-line"><span class="star-line-lbl">本体</span><span id="pvStarBody">${renderStarGlyphs(pvBody, 5, 'body')}</span></div>
               <div class="star-line"><span class="star-line-lbl">兵书</span><span id="pvStarBook">${renderStarGlyphs(pvBook, 5, 'book')}</span></div>
               <div class="star-line"><span class="star-line-lbl">专武</span><span id="pvStarWp">${renderStarGlyphs(effHasWp ? pvWp : 0, 5, 'wp')}</span></div>
               ${cx.wupo ? `<div class="star-line"><span class="star-line-lbl">武魄</span><span id="pvStarWupo">${renderWupoGlyphs(pvWupo)}</span></div>` : ''}
             </div>
-            <div class="hero-sub" style="display:flex;justify-content:space-between;align-items:center;">
-              <span>${escHtml(cx.soldierGradeText)} · 主${escHtml(cx.forceType)}</span>
+            <div class="ig-grade-row">${buildGradePillsHtml(cx.soldierGradeText)}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--muted);">
+              <span>主属性：${escHtml(cx.forceType)}</span>
               <span class="badge badge-gold" id="pvAddPts">+${pa.addPts}点</span>
-            </div>
-            <div class="stat-grid-4 compact">
-              <div class="stat-box"><div class="val" id="pvForce" style="${pa.mainKey==='force'?'color:var(--gold)':'color:var(--text)'}">${pa.force.toFixed(1)}</div><div class="lbl">武力</div></div>
-              <div class="stat-box"><div class="val" id="pvBrain" style="${pa.mainKey==='brain'?'color:var(--gold)':'color:var(--text)'}">${pa.brain.toFixed(1)}</div><div class="lbl">智力</div></div>
-              <div class="stat-box"><div class="val" id="pvCom" style="${pa.mainKey==='com'?'color:var(--gold)':'color:var(--text)'}">${pa.com.toFixed(1)}</div><div class="lbl">统率</div></div>
-              <div class="stat-box"><div class="val" id="pvBuild" style="color:var(--text)">${pa.buildAtk.toFixed(1)}</div><div class="lbl">拆迁</div></div>
             </div>
           </div>
         </div>
 
-        ${equipHtml}
+        <div class="ig-detail-mid">
+          ${wpCardHtml}
+          <div class="ig-attr-rows">
+            <div class="ig-attr-line ${pa.mainKey === 'force' ? 'is-main' : ''}"><span class="ig-attr-lbl">⚔ 武力</span><span class="ig-attr-val" id="pvForce">${pa.force.toFixed(1)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'brain' ? 'is-main' : ''}"><span class="ig-attr-lbl">❖ 智力</span><span class="ig-attr-val" id="pvBrain">${pa.brain.toFixed(1)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'com' ? 'is-main' : ''}"><span class="ig-attr-lbl">🛡 统率</span><span class="ig-attr-val" id="pvCom">${pa.com.toFixed(1)}</span></div>
+            <div class="ig-attr-line"><span class="ig-attr-lbl">♜ 攻城</span><span class="ig-attr-val" id="pvBuild">${pa.buildAtk.toFixed(1)}</span></div>
+          </div>
+        </div>
+
+        <div class="ig-skill-bar-wrap">
+          <div class="ig-skill-row" id="codexIconBar">${rowBtns}</div>
+          <button type="button" class="mini-btn" id="btnToggleExpandAll" style="flex-shrink:0;">${expandAll ? '收起' : '展开全部'}</button>
+        </div>
+
+        <div id="codexSkillPanel" style="margin-bottom:8px;">${panelHtml}</div>
 
         <div class="pv-box">
           <div class="slider-row"><span>技能</span><input type="range" id="pvSkillLv" min="0" max="10" step="1" value="${pvSkillLv}" /><strong id="pvSkillLvVal">${pvSkillLv === 0 ? '1→10级' : `${pvSkillLv}级`}</strong></div>
@@ -3707,12 +3733,6 @@
             <button type="button" class="mini-btn" id="btnResetPreview">重置</button>
           </div>
         </div>
-
-        <div class="codex-bar-head">
-          <div class="codex-icon-bar" id="codexIconBar">${barBtns}</div>
-          <button type="button" class="mini-btn" id="btnToggleExpandAll" style="flex-shrink:0;">${expandAll ? '收起' : '展开全部'}</button>
-        </div>
-        <div id="codexSkillPanel">${panelHtml}</div>
       `;
     }
 
@@ -3772,19 +3792,35 @@
           }
           const effHasBook = !!(h.hasBook || pvBook > 0);
           const effHasWp = effHasBook && !!(h.hasWeapon || pvWp > 0);
+          const wpCardEl = body.querySelector('#igWpCard');
+          if (wpCardEl) {
+            wpCardEl.classList.toggle('is-locked', !effHasWp);
+            const wpLvEl = body.querySelector('#igWpLv');
+            if (wpLvEl) wpLvEl.textContent = effHasWp ? `+${pvWp}` : (!effHasBook ? '未开书' : '未开');
+            const wpLockEl = body.querySelector('#igWpLock');
+            if (!effHasWp && !wpLockEl) {
+              const span = document.createElement('span');
+              span.className = 'ig-wp-lock';
+              span.id = 'igWpLock';
+              span.textContent = '🔒';
+              wpCardEl.appendChild(span);
+            } else if (effHasWp && wpLockEl) {
+              wpLockEl.remove();
+            }
+          }
           body.querySelectorAll('[data-cbadge]').forEach((el) => {
             const it = codexItems.find((x) => x.key === el.dataset.cbadge);
             if (!it) return;
-            if (it.kind === 'book') el.textContent = effHasBook ? `兵书 ${pvBook}★` : '兵书 未开';
-            else if (it.kind === 'weapon') el.textContent = !effHasBook ? '需先开兵书' : (effHasWp ? `专武 ${pvWp}★` : '专武 未开');
-            else if (it.kind === 'wupo') el.textContent = pvWupo === 0 ? '武魄 未激' : `武魄 ${WUPO_LEVEL_LABELS[pvWupo]}`;
-            else el.textContent = getItemBadge(it);
+            if (it.kind === 'book') el.textContent = effHasBook ? `${pvBook}★` : '未开';
+            else if (it.kind === 'bookSkill') el.textContent = '兵书技';
+            else if (it.kind === 'wupo') el.textContent = pvWupo === 0 ? '未激' : WUPO_LEVEL_LABELS[pvWupo];
+            else el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 0 ? `1→${it.raw.levelMax}` : `${pvSkillLv}`);
           });
-          body.querySelectorAll('.ig-equip-slot').forEach((slotEl) => {
-            const it = codexItems.find((x) => x.key === slotEl.dataset.citem);
+          body.querySelectorAll('.ig-sk-btn').forEach((btnEl) => {
+            const it = codexItems.find((x) => x.key === btnEl.dataset.citem);
             if (!it) return;
-            const locked = (it.kind === 'book' && !effHasBook) || (it.kind === 'weapon' && !effHasWp) || (it.kind === 'wupo' && pvWupo === 0);
-            slotEl.classList.toggle('is-locked', locked);
+            const locked = ((it.kind === 'book' || it.kind === 'bookSkill') && !effHasBook) || (it.kind === 'wupo' && pvWupo === 0);
+            btnEl.classList.toggle('is-locked', locked);
           });
         };
 
