@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.9.7';
+  const APP_VERSION = '1.9.8';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -18,6 +18,7 @@
   const CUM_CARDS = [0, 1, 2, 4, 6, 9];
   const GOLD_PER_SHARD = 48;
   const GOLD_PER_DAY = 15;
+  const JADE_PER_DAY = 180;
   const EMPEROR_REF = 400;
   const CORE_REF = 60;
   const WISH_REF = 100;
@@ -602,6 +603,9 @@
         },
         goldContract: 0,
         goldIncludedOnAsOfDate: false,
+        yuanbao: 0,
+        jade: 0,
+        jadeIncludedOnAsOfDate: true,
         dailyDraws: {},
         boxes: { universalCore: 0, exclusiveBook: {} },
         heroes: [],
@@ -610,9 +614,11 @@
       events: [],
       redoStack: [],
       goldDays: {},
+      jadeDays: {},
       autoDrawSlots: {},
       settings: {
         autoGoldEnabled: true,
+        autoJadeEnabled: true,
         autoFreeDrawsEnabled: true,
         stopGoldFromDate: '',
         lastExportEventId: null,
@@ -638,6 +644,25 @@
       if (stop && cur >= stop) break;
       if (!(cur in ledger.goldDays)) {
         ledger.goldDays[cur] = 'auto';
+        added.push(cur);
+      }
+      cur = addDaysStr(cur, 1);
+      guard++;
+    }
+    return added;
+  }
+
+  function syncJadeDays(ledger, todayStr) {
+    if (!ledger.settings || ledger.settings.autoJadeEnabled === false) return [];
+    if (!ledger.jadeDays || typeof ledger.jadeDays !== 'object') ledger.jadeDays = {};
+    const start = ledger.baseSnapshot.asOfDate;
+    if (!start || !DATE_RE.test(start) || !DATE_RE.test(todayStr) || start >= todayStr) return [];
+    const added = [];
+    let cur = addDaysStr(start, 1);
+    let guard = 0;
+    while (cur <= todayStr && guard < 3650) {
+      if (!(cur in ledger.jadeDays)) {
+        ledger.jadeDays[cur] = 'auto';
         added.push(cur);
       }
       cur = addDaysStr(cur, 1);
@@ -768,6 +793,9 @@
     if (pools.zhulu && pools.zhulu.claimed500 === undefined) pools.zhulu.claimed500 = false;
     const dailyDraws = snap.dailyDraws || {};
     let gold = snap.goldContract || 0;
+    let yuanbao = Number(snap.yuanbao) || 0;
+    let jade = Number(snap.jade) || 0;
+    const jadeDays = ledger.jadeDays || {};
     const boxes = snap.boxes || { universalCore: 0, exclusiveBook: {} };
     if (!boxes.exclusiveBook) boxes.exclusiveBook = {};
 
@@ -786,6 +814,23 @@
           if (st === 'skipped') gold -= GOLD_PER_DAY;
         } else {
           if (st === 'auto' || st === 'confirmed') gold += GOLD_PER_DAY;
+        }
+      }
+    }
+
+    // Jade days up to `today` (+180/day after midnight)
+    const baseJadeIncluded = snap.jadeIncludedOnAsOfDate !== false;
+    const jadeDayKeys = Object.keys(jadeDays).sort();
+    for (const d of jadeDayKeys) {
+      if (!DATE_RE.test(d) || d > today) continue;
+      const st = jadeDays[d];
+      if (d > snap.asOfDate) {
+        if (st === 'auto' || st === 'confirmed') jade += JADE_PER_DAY;
+      } else if (d === snap.asOfDate) {
+        if (baseJadeIncluded) {
+          if (st === 'skipped') jade -= JADE_PER_DAY;
+        } else {
+          if (st === 'auto' || st === 'confirmed') jade += JADE_PER_DAY;
         }
       }
     }
@@ -927,6 +972,12 @@
         applyDropToHero(heroMap, ev.hero, ev.part || 'book', totalAdd, !!ev.autoUpgrade, false);
       } else if (ev.type === 'gold_adjust') {
         gold += Number(ev.delta) || 0;
+      } else if (ev.type === 'currency_adjust') {
+        const d = Number(ev.delta) || 0;
+        if (ev.kind === 'yuanbao') yuanbao = Math.max(0, yuanbao + d);
+        else if (ev.kind === 'jade') jade = Math.max(0, jade + d);
+      } else if (ev.type === 'directed_set') {
+        if (ev.targetHero) pools.directed.target = String(ev.targetHero);
       } else if (ev.type === 'box_adjust') {
         if (ev.kind === 'universalCore') {
           boxes.universalCore = Math.max(0, (boxes.universalCore || 0) + (Number(ev.delta) || 0));
@@ -1137,7 +1188,10 @@
       seasonDay,
       pools,
       gold,
+      yuanbao,
+      jade,
       todayGoldStatus: goldDays[today] || 'none',
+      todayJadeStatus: jadeDays[today] || 'none',
       todayAutoSlots,
       dailyDraws,
       last7Days,
@@ -1231,6 +1285,11 @@
       return `${ev.source === 'tavern' ? '散片 ' : ''}${ev.hero}${partLbl}+${ev.amount}${drawPart}${goldPart}`;
     }
     if (ev.type === 'gold_adjust') return `金契 ${ev.delta >= 0 ? '+' : ''}${ev.delta}`;
+    if (ev.type === 'currency_adjust') {
+      const lbl = ev.kind === 'yuanbao' ? '元宝' : '玉';
+      return `${lbl} ${ev.delta >= 0 ? '+' : ''}${ev.delta}${ev.note ? `(${ev.note})` : ''}`;
+    }
+    if (ev.type === 'directed_set') return `定向改为 ${ev.targetHero || '未设置'}`;
     if (ev.type === 'box_open') {
       const parts = [];
       if (ev.useExclusiveCount > 0) parts.push(`扣专属×${ev.useExclusiveCount}`);
@@ -1323,9 +1382,11 @@
     obj.appVersion = APP_VERSION;
     if (!Array.isArray(obj.redoStack)) obj.redoStack = [];
     if (!obj.goldDays || typeof obj.goldDays !== 'object') obj.goldDays = {};
+    if (!obj.jadeDays || typeof obj.jadeDays !== 'object') obj.jadeDays = {};
     if (!obj.autoDrawSlots || typeof obj.autoDrawSlots !== 'object') obj.autoDrawSlots = {};
     if (!obj.settings || typeof obj.settings !== 'object') obj.settings = {};
     if (typeof obj.settings.autoGoldEnabled !== 'boolean') obj.settings.autoGoldEnabled = true;
+    if (typeof obj.settings.autoJadeEnabled !== 'boolean') obj.settings.autoJadeEnabled = true;
     if (typeof obj.settings.autoFreeDrawsEnabled !== 'boolean') obj.settings.autoFreeDrawsEnabled = true;
     if (typeof obj.settings.stopGoldFromDate !== 'string') obj.settings.stopGoldFromDate = '';
     if (typeof obj.settings.lastExportAt !== 'string') obj.settings.lastExportAt = '';
@@ -1407,7 +1468,7 @@
         + (wupoLv >= 3 ? `<img class="ig-wupo-bar b2" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
         + (wupoLv >= 4 ? `<img class="ig-wupo-bar b3" src="${getCardUiSrc('wupo_bar_lit')}" alt="" />` : '')
       : '';
-    return `<div class="ig-slot-row ig-slot-wp ${!owned ? 'is-unowned' : ''}">`
+    return `<div class="ig-slot-row ig-slot-wp ${(!hasBook || !hasWeapon) ? 'is-locked' : (!owned ? 'is-unowned' : '')}">`
       + `<img class="ig-slot-bg" src="${getCardUiSrc(wpBgKey)}" alt="" />`
       + `<img class="ig-slot-ico wp" src="${getCardUiSrc('ico_wp')}" alt="" />`
       + `<img class="ig-sock-base" src="${getCardUiSrc('sock_wp_base')}" alt="" />`
@@ -1536,6 +1597,7 @@
   let guideHideDone = false;
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
+  let lastNonSettingsTab = activeTab === 'settings' ? 'draw' : activeTab;
   let activePool = uiPref.pool || 'main';
   let activeFaction = 'ALL';
   let activeRoleFilter = uiPref.heroRoleFilter || 'ALL';
@@ -2042,11 +2104,13 @@
     const today = fmtDate(now);
     const nowDt = fmtDateTime(now);
     const newlyAddedGold = syncGoldDays(ledger, today);
+    const newlyAddedJade = syncJadeDays(ledger, today);
     const newlyAddedAuto = syncAutoDrawSlots(ledger, nowDt);
-    if (newlyAddedGold.length > 0 || newlyAddedAuto.length > 0) {
+    if (newlyAddedGold.length > 0 || newlyAddedJade.length > 0 || newlyAddedAuto.length > 0) {
       persistLedger();
       const msgs = [];
       if (newlyAddedGold.length > 0) msgs.push(`预记 ${newlyAddedGold.length} 天金契(+${newlyAddedGold.length * GOLD_PER_DAY})`);
+      if (newlyAddedJade.length > 0) msgs.push(`预记 ${newlyAddedJade.length} 天玉(+${newlyAddedJade.length * JADE_PER_DAY})`);
       if (newlyAddedAuto.length > 0) msgs.push(`记入 ${newlyAddedAuto.length} 个免费节点(+${newlyAddedAuto.length * AUTO_FREE_DRAW_COUNT}抽)`);
       showToast(`已自动${msgs.join('，')}`);
     }
@@ -2058,6 +2122,8 @@
     // Tabs visibility
     document.querySelectorAll('.tab-view').forEach((el) => el.classList.toggle('active', el.id === `tab-${activeTab}`));
     document.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.tab === activeTab));
+    const gearBtn = document.getElementById('btnOpenSettings');
+    if (gearBtn) gearBtn.classList.toggle('active', activeTab === 'settings');
     document.getElementById('drawDock').classList.toggle('hidden', activeTab !== 'draw');
 
     dirtyTabs = { draw: true, heroes: true, guide: true, history: true, settings: true };
@@ -2106,19 +2172,42 @@
       document.getElementById('btnDropShard').onclick = () => openShardModal();
     } else if (activePool === 'directed') {
       dropRow.classList.remove('cols-3');
+      const rawDirTarget = String(s.pools.directed.target || '周瑜');
+      const matchedDirHero = s.heroes.find((h) => rawDirTarget === h.name || rawDirTarget.startsWith(h.name));
+      const curDirHero = matchedDirHero ? matchedDirHero.name : '周瑜';
+      const dirCandidates = s.heroes
+        .filter((h) => h.name !== '袁绍')
+        .slice()
+        .sort((a, b) => {
+          const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
+          const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
+          if (ta !== tb) return ta - tb;
+          return (b.bodyStar + b.bookStar) - (a.bodyStar + a.bookStar);
+        });
+      const dirOpts = dirCandidates.map((h) => `<option value="${escHtml(h.name)}" ${h.name === curDirHero ? 'selected' : ''}>${escHtml(h.name)}（${h.tier === '皇' ? '皇·' : ''}${h.faction}·${h.team}）</option>`).join('');
       poolEl.innerHTML = `
         <div class="pity-grid">
           <div class="pity-card single directed">
             <div class="pity-label">定向卡池水位（与大卡池物理隔离）</div>
             <div class="pity-value">${s.pools.directed.pity}</div>
-            <div class="pity-meta">当前锁定：${escHtml(s.pools.directed.target || '周瑜')}</div>
+            <div class="pity-meta">当前定向武将</div>
+            <select class="dir-target-select" id="selDirectedTarget" aria-label="选择定向武将">${dirOpts}</select>
           </div>
         </div>`;
+      const selDir = document.getElementById('selDirectedTarget');
+      if (selDir) {
+        selDir.onchange = () => {
+          const nextHero = selDir.value;
+          if (!nextHero || nextHero === curDirHero) return;
+          commitEvent({ type: 'directed_set', targetHero: nextHero });
+          showToast(`定向武将已切换为：${nextHero}`);
+        };
+      }
       dropRow.innerHTML = `
-        <button class="drop-btn drop-btn-core" id="btnDropDirBook">出周瑜兵书</button>
-        <button class="drop-btn drop-btn-emp" id="btnDropDirBody">出周瑜本体/其他</button>`;
-      document.getElementById('btnDropDirBook').onclick = () => openDropModal('directed', 'all', '周瑜', 'book', { resetDirDefault: true });
-      document.getElementById('btnDropDirBody').onclick = () => openDropModal('directed', 'all', '周瑜', 'body', { resetDirDefault: true });
+        <button class="drop-btn drop-btn-core" id="btnDropDirBook">出兵书</button>
+        <button class="drop-btn drop-btn-emp" id="btnDropDirBody">出本体</button>`;
+      document.getElementById('btnDropDirBook').onclick = () => openDropModal('directed', 'all', curDirHero, 'book', { resetDirDefault: true });
+      document.getElementById('btnDropDirBody').onclick = () => openDropModal('directed', 'all', curDirHero, 'body', { resetDirDefault: true });
     } else if (activePool === 'wish') {
       dropRow.classList.add('cols-3');
       const wp = s.pools.wish.pity;
@@ -2229,9 +2318,10 @@
       };
     });
 
-    // Gold card
+    // Gold + Yuanbao + Jade card
     const isSkipped = s.todayGoldStatus === 'skipped';
     const isNone = s.todayGoldStatus === 'none';
+    const isJadeOff = s.todayJadeStatus === 'skipped' || s.todayJadeStatus === 'none';
     document.getElementById('goldCard').innerHTML = `
       <div class="gold-row">
         <div>
@@ -2244,6 +2334,16 @@
             ${isSkipped ? '今日未购(0)' : (isNone ? '今日未记(0)' : '今日+15')}
           </button>
         </div>
+      </div>
+      <div class="res-strip">
+        <span class="res-pill">元宝 <strong>${s.yuanbao}</strong></span>
+        <span class="res-pill">玉 <strong>${s.jade}</strong></span>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button type="button" id="btnToggleTodayJade" class="status-toggle ${isJadeOff ? 'off' : 'on'}" style="padding:2px 7px;font-size:10.5px;">
+            ${isJadeOff ? '玉未领(0)' : '玉今日+180'}
+          </button>
+          <button type="button" id="btnQuickCurrency" class="mini-btn">±记元宝/玉</button>
+        </div>
       </div>`;
     document.getElementById('btnOpenBoxFromDraw').onclick = () => openBoxModal();
     document.getElementById('btnToggleTodayGold').onclick = () => {
@@ -2253,6 +2353,15 @@
       render();
       showToast((isSkipped || isNone) ? '已记录今日 +15 金契' : '已冲回今日 -15 金契');
     };
+    document.getElementById('btnToggleTodayJade').onclick = () => {
+      if (!ledger.jadeDays) ledger.jadeDays = {};
+      ledger.jadeDays[s.today] = isJadeOff ? 'confirmed' : 'skipped';
+      bumpLocalRev();
+      persistLedger();
+      render();
+      showToast(isJadeOff ? '已记录今日 +180 玉' : '已回退今日 -180 玉');
+    };
+    document.getElementById('btnQuickCurrency').onclick = () => openCurrencyModal();
 
     // Zhou Yu target card
     const zy = s.zhouyu;
@@ -4494,7 +4603,7 @@
       if (activeHistFilter === 'main' && ev.pool !== 'main') continue;
       if (activeHistFilter === 'drop' && ev.type !== 'drop') continue;
       if (activeHistFilter === 'other' && !['directed', 'wish', 'zhulu'].includes(ev.pool)) continue;
-      if (activeHistFilter === 'resource' && !['shard', 'box_open', 'gold_adjust', 'hero_calibrate', 'box_adjust', 'zhulu_claim', 'wish_set'].includes(ev.type)) continue;
+      if (activeHistFilter === 'resource' && !['shard', 'box_open', 'gold_adjust', 'currency_adjust', 'directed_set', 'hero_calibrate', 'box_adjust', 'zhulu_claim', 'wish_set'].includes(ev.type)) continue;
       items.push({ ev, live: true });
     }
     // Append historical baseline drops when showing all/main/drop
@@ -4545,6 +4654,8 @@
     document.getElementById('exportHint').textContent = ledger.settings.lastExportAt ? `上次导出/回流：${ledger.settings.lastExportAt}` : '尚未导出过备份';
     document.getElementById('chkAutoFreeDraws').checked = !!(ledger.settings && ledger.settings.autoFreeDrawsEnabled !== false);
     document.getElementById('chkAutoGold').checked = !!ledger.settings.autoGoldEnabled;
+    const chkJade = document.getElementById('chkAutoJade');
+    if (chkJade) chkJade.checked = ledger.settings.autoJadeEnabled !== false;
     document.getElementById('inputStopGoldDate').value = ledger.settings.stopGoldFromDate || '';
     document.getElementById('inputSeasonName').value = ledger.baseSnapshot.seasonName || '';
     document.getElementById('inputSeasonStart').value = ledger.baseSnapshot.seasonStartDate || '';
@@ -4553,11 +4664,84 @@
     document.getElementById('btnResetInitial').style.display = window.__EMBEDDED_INITIAL_LEDGER__ ? 'inline-block' : 'none';
   }
 
+  function openCurrencyModal() {
+    const s = currentState;
+    openModal('记录 / 校准 元宝与玉', `
+      <div class="hint-text" style="margin-bottom:8px;">当前：元宝 <strong>${s.yuanbao}</strong> · 玉 <strong>${s.jade}</strong>（玉每天过0点自动+180）</div>
+      <div class="pick-grid" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
+        <button type="button" class="pick-btn active" data-ckind="yuanbao">元宝</button>
+        <button type="button" class="pick-btn" data-ckind="jade">玉</button>
+      </div>
+      <div class="pick-grid" style="grid-template-columns:1fr 1fr;margin-bottom:8px;">
+        <button type="button" class="pick-btn active" data-cmode="delta">增减记录</button>
+        <button type="button" class="pick-btn" data-cmode="set">直接设为当前值</button>
+      </div>
+      <input type="number" class="modal-input" id="mCurVal" placeholder="如 +240 或 -1800" />
+      <input type="text" class="modal-input" id="mCurNote" placeholder="备注（可选，如 月卡/抽卡）" />
+      <button type="button" class="btn btn-primary btn-full" id="mCurOk">确认记录</button>
+    `, (body) => {
+      let kind = 'yuanbao';
+      let mode = 'delta';
+      const valEl = body.querySelector('#mCurVal');
+      const noteEl = body.querySelector('#mCurNote');
+      const refreshPh = () => {
+        valEl.placeholder = mode === 'delta'
+          ? (kind === 'yuanbao' ? '增减元宝，如 +240 或 -1800' : '增减玉，如 +180 或 -6480')
+          : (kind === 'yuanbao' ? `当前元宝总量（现为 ${s.yuanbao}）` : `当前玉总量（现为 ${s.jade}）`);
+      };
+      body.querySelectorAll('[data-ckind]').forEach((b) => {
+        b.onclick = () => {
+          kind = b.dataset.ckind;
+          body.querySelectorAll('[data-ckind]').forEach((x) => x.classList.toggle('active', x.dataset.ckind === kind));
+          refreshPh();
+        };
+      });
+      body.querySelectorAll('[data-cmode]').forEach((b) => {
+        b.onclick = () => {
+          mode = b.dataset.cmode;
+          body.querySelectorAll('[data-cmode]').forEach((x) => x.classList.toggle('active', x.dataset.cmode === mode));
+          refreshPh();
+        };
+      });
+      body.querySelector('#mCurOk').onclick = () => {
+        const num = Number(valEl.value);
+        if (!Number.isFinite(num) || valEl.value.trim() === '') {
+          showToast('请输入有效数字');
+          return;
+        }
+        const curVal = kind === 'yuanbao' ? s.yuanbao : s.jade;
+        const delta = mode === 'set' ? Math.round(num) - curVal : Math.round(num);
+        if (delta === 0) { closeModal(); return; }
+        commitEvent({ type: 'currency_adjust', kind, delta, note: noteEl.value.trim() });
+        closeModal();
+        showToast(`${kind === 'yuanbao' ? '元宝' : '玉'} ${delta >= 0 ? '+' : ''}${delta}`);
+      };
+    });
+  }
+
   /* ================= Event Bindings ================= */
   function bindEvents() {
     document.querySelectorAll('.nav-item').forEach((btn) => {
-      btn.onclick = () => { activeTab = btn.dataset.tab; saveUiPref(); render(); };
+      btn.onclick = () => {
+        activeTab = btn.dataset.tab;
+        if (activeTab !== 'settings') lastNonSettingsTab = activeTab;
+        saveUiPref();
+        render();
+      };
     });
+    const gearBtn = document.getElementById('btnOpenSettings');
+    if (gearBtn) {
+      gearBtn.onclick = () => {
+        if (activeTab === 'settings') {
+          activeTab = lastNonSettingsTab || 'draw';
+        } else {
+          lastNonSettingsTab = activeTab;
+          activeTab = 'settings';
+        }
+        saveUiPref();
+        render();
+      };
+    }
 
     document.querySelectorAll('.pool-tab').forEach((btn) => {
       btn.onclick = () => { activePool = btn.dataset.pool; saveUiPref(); render(); };
@@ -4767,6 +4951,42 @@
       persistLedger();
       render();
     };
+    const chkJadeEl = document.getElementById('chkAutoJade');
+    if (chkJadeEl) {
+      chkJadeEl.onchange = (e) => {
+        ledger.settings.autoJadeEnabled = e.target.checked;
+        bumpLocalRev();
+        persistLedger();
+        render();
+      };
+    }
+    const btnJadeDays = document.getElementById('btnManageJadeDays');
+    if (btnJadeDays) {
+      btnJadeDays.onclick = () => {
+        const renderJadeModal = (body) => {
+          const days = Object.keys(ledger.jadeDays || {}).sort().reverse().slice(0, 14);
+          body.innerHTML = days.length ? days.map((d) => {
+            const st = ledger.jadeDays[d];
+            return `<div class="field-row"><span>${escHtml(d)}</span><button type="button" class="status-toggle ${st === 'skipped' ? 'off' : 'on'}" data-jday="${escHtml(d)}">${st === 'skipped' ? '未领(0)' : '已计(+180)'}</button></div>`;
+          }).join('') : '<div class="hint-text">暂无跨日记录</div>';
+          body.querySelectorAll('[data-jday]').forEach((b) => {
+            b.onclick = () => {
+              const d = b.dataset.jday;
+              if (!ledger.jadeDays) ledger.jadeDays = {};
+              ledger.jadeDays[d] = ledger.jadeDays[d] === 'skipped' ? 'confirmed' : 'skipped';
+              bumpLocalRev();
+              persistLedger();
+              render();
+              renderJadeModal(body);
+              showToast(`${d} 玉状态已更新`);
+            };
+          });
+        };
+        openModal('核对近期玉（每天+180，点击切换）', '', renderJadeModal);
+      };
+    }
+    const btnAdjCur = document.getElementById('btnAdjustCurrency');
+    if (btnAdjCur) btnAdjCur.onclick = () => openCurrencyModal();
     document.getElementById('inputStopGoldDate').onchange = (e) => {
       ledger.settings.stopGoldFromDate = e.target.value;
       bumpLocalRev();
