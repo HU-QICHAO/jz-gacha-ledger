@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.5.0';
+  const APP_VERSION = '1.5.1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -1883,6 +1883,11 @@
     heroListEl.classList.toggle('hero-grid', heroViewMode === 'grid');
 
     if (heroViewMode === 'grid') {
+      const rimSrc = getFxSrc('card_gold_rim');
+      const causticSrc = getFxSrc('gold_caustic');
+      const maskSrc = getFxSrc('card_halo_mask');
+      const causticStyle = `background-image:url('${causticSrc}');-webkit-mask-image:url('${maskSrc}');mask-image:url('${maskSrc}');`;
+      const rimStyle = `background-image:url('${rimSrc}');`;
       heroListEl.innerHTML = list.map((h) => {
         const cx = heroCodex && heroCodex[String(h.id)];
         const hasWupo = !!(cx && cx.wupo);
@@ -1898,21 +1903,24 @@
         const bkMax = h.hasBook && (h.bookStar || 0) >= 5;
         const wupoLv = h.wupoLevel || 0;
         return `<div class="hero-card ${maxed ? 'is-maxed' : ''} ${!h.owned ? 'unowned' : ''}" data-hero="${escHtml(h.name)}">
-          <img class="hcard-img" src="${getPortraitSrc(h.id)}" alt="${escHtml(h.name)}" loading="lazy" onerror="this.style.opacity='0.2'" />
-          <div class="burn-top-flare"></div>
-          <div class="burn-edge-flow"></div>
-          <div class="hcard-tl">
-            <span class="hcard-fac fac-${facCls}">${escHtml(h.faction)}</span>
-            ${seasonTag}
-          </div>
-          <div class="hcard-slots">
-            <span class="hslot ${wpMax ? 'max' : ''}">⚔${h.hasWeapon ? (h.weaponStar || 0) : 0}</span>
-            <span class="hslot ${bkMax ? 'max' : ''}">书${h.hasBook ? h.bookStar : '-'}</span>
-            ${hasWupo && wupoLv > 0 ? `<span class="hslot wupo">魄${wupoLv === 1 ? '激' : wupoLv - 1}</span>` : ''}
-          </div>
-          <div class="hcard-footer">
-            <div class="hcard-stars">${starsHtml}</div>
-            <div class="hcard-name">${escHtml(h.name)}</div>
+          <div class="burn-top-cap"></div>
+          <div class="hcard-clip">
+            <img class="hcard-img" src="${getPortraitSrc(h.id)}" alt="${escHtml(h.name)}" loading="lazy" onerror="this.style.opacity='0.2'" />
+            <div class="burn-rim-tex" style="${rimStyle}"></div>
+            <div class="burn-caustic-flow" style="${causticStyle}"></div>
+            <div class="hcard-tl">
+              <span class="hcard-fac fac-${facCls}">${escHtml(h.faction)}</span>
+              ${seasonTag}
+            </div>
+            <div class="hcard-slots">
+              <span class="hslot ${wpMax ? 'max' : ''}">⚔${h.hasWeapon ? (h.weaponStar || 0) : 0}</span>
+              <span class="hslot ${bkMax ? 'max' : ''}">书${h.hasBook ? h.bookStar : '-'}</span>
+              ${hasWupo && wupoLv > 0 ? `<span class="hslot wupo">魄${wupoLv === 1 ? '激' : wupoLv - 1}</span>` : ''}
+            </div>
+            <div class="hcard-footer">
+              <div class="hcard-stars">${starsHtml}</div>
+              <div class="hcard-name">${escHtml(h.name)}</div>
+            </div>
           </div>
         </div>`;
       }).join('');
@@ -2233,20 +2241,28 @@
       const facClsMap = { '魏': 'wei', '蜀': 'shu', '吴': 'wu', '群': 'qun' };
       const pFacCls = facClsMap[cx.belong] || 'qun';
       const pSeason = cx.season > 1 ? `<span class="hcard-season">S${cx.season}</span>` : '';
+      const rimSrc = getFxSrc('card_gold_rim');
+      const causticSrc = getFxSrc('gold_caustic');
+      const maskSrc = getFxSrc('card_halo_mask');
+      const causticStyle = `background-image:url('${causticSrc}');-webkit-mask-image:url('${maskSrc}');mask-image:url('${maskSrc}');`;
+      const rimStyle = `background-image:url('${rimSrc}');`;
       return `
-        <div class="hero-stage">
+        <div class="hero-stage" style="padding-top:6px;">
           <div class="portrait-frame ${maxed ? 'is-maxed' : ''}" id="pvPortraitFrame">
-            <img class="portrait-img" src="${portraitSrc}" alt="${escHtml(h.name)}" onerror="this.style.opacity='0.25'" />
-            <div class="burn-top-flare"></div>
-            <div class="burn-edge-flow"></div>
-            <div class="hcard-tl">
-              <span class="hcard-fac fac-${pFacCls}">${escHtml(cx.belong)}</span>
-              ${pSeason}
-            </div>
-            <span class="portrait-max-badge">全满</span>
-            <div class="portrait-overlay">
-              <div class="portrait-name">${escHtml(h.name)}</div>
-              <div class="portrait-sub">${escHtml(cx.belong)}·${escHtml(cx.gradientLabel)}</div>
+            <div class="burn-top-cap"></div>
+            <div class="hcard-clip">
+              <img class="portrait-img" src="${portraitSrc}" alt="${escHtml(h.name)}" onerror="this.style.opacity='0.25'" />
+              <div class="burn-rim-tex" style="${rimStyle}"></div>
+              <div class="burn-caustic-flow" style="${causticStyle}"></div>
+              <div class="hcard-tl">
+                <span class="hcard-fac fac-${pFacCls}">${escHtml(cx.belong)}</span>
+                ${pSeason}
+              </div>
+              <span class="portrait-max-badge">全满</span>
+              <div class="portrait-overlay">
+                <div class="portrait-name">${escHtml(h.name)}</div>
+                <div class="portrait-sub">${escHtml(cx.belong)}·${escHtml(cx.gradientLabel)}</div>
+              </div>
             </div>
           </div>
           <div class="hero-stage-info">
