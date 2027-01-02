@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'jz-ledger-';
-const CACHE_NAME = `${CACHE_PREFIX}v40`;
+const CACHE_NAME = `${CACHE_PREFIX}v41`;
 const NET_TIMEOUT_MS = 4500;
 const ASSETS = [
   './',

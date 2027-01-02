@@ -44,11 +44,9 @@
         <div class="card compact-card target-card" id="targetCard"></div>
       </section>
 
-      <!-- TAB 2: 养成 -->
+      <!-- TAB 2: 武将 Box -->
       <section id="tab-heroes" class="tab-view">
-        <div class="card compact-card" id="heroSummaryCard"></div>
-        <div class="card compact-card" id="dragonsCard"></div>
-        <div class="card compact-card" id="upgradeQueueCard"></div>
+        <div class="card compact-card" id="heroBoxBar"></div>
         <div class="faction-filter" id="factionFilter">
           <button class="chip active" data-faction="ALL">全部</button>
           <button class="chip" data-faction="魏">魏</button>
@@ -85,7 +83,15 @@
         <div id="heroList" class="hero-list"></div>
       </section>
 
-      <!-- TAB 3: 开荒清单 -->
+      <!-- TAB 3: 养成计划 -->
+      <section id="tab-plan" class="tab-view">
+        <div class="card compact-card" id="heroSummaryCard"></div>
+        <div class="card compact-card" id="dragonsCard"></div>
+        <div class="card compact-card" id="upgradeQueueCard"></div>
+        <div class="card compact-card" id="strategyCard"></div>
+      </section>
+
+      <!-- TAB 4: 开荒清单 -->
       <section id="tab-guide" class="tab-view">
         <div class="card compact-card" id="guideHeaderCard"></div>
         <div class="faction-filter" id="guideFilterBar">
@@ -214,6 +220,7 @@
 
         <div class="card">
           <div class="card-title">系统与维护</div>
+          <button class="btn btn-outline btn-full" id="btnOpenCalibrateFromSettings" style="margin-bottom:8px;">🛠 武将库存校准</button>
           <div class="btn-grid-2">
             <button class="btn btn-danger-outline" id="btnResetDemo">恢复空白模板</button>
             <button class="btn btn-danger-outline" id="btnResetInitial" style="display:none;">恢复内置台账</button>
@@ -244,7 +251,8 @@
     <!-- Bottom Navigation -->
     <nav class="bottom-nav">
       <button class="nav-item active" data-tab="draw">抽卡</button>
-      <button class="nav-item" data-tab="heroes">养成</button>
+      <button class="nav-item" data-tab="heroes">武将</button>
+      <button class="nav-item" data-tab="plan">养成</button>
       <button class="nav-item" data-tab="guide">开荒</button>
       <button class="nav-item" data-tab="history">流水</button>
     </nav>
