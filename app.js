@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.8.1';
+  const APP_VERSION = '1.8.2';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -1027,13 +1027,29 @@
     const zyGapGoldPlus10 = Math.max(0, zyNeedGoldPlus10 - gold);
     const zyDaysPlus10 = Math.ceil(zyGapGoldPlus10 / GOLD_PER_DAY);
 
-    // Upgrade queue (uses the same unified planner)
+    // Upgrade queue (progressive/cumulative along queue order, cloning boxes so earlier items reserve boxes first)
+    const simBoxes = {
+      universalCore: Number(boxes.universalCore) || 0,
+      exclusiveBook: { ...(boxes.exclusiveBook || {}) },
+    };
+    let cumNeedGold = 0;
     const queue = DEFAULT_QUEUE.map((q) => {
       const h = heroMap[q.hero];
       if (!h) return null;
-      const plan = planBookUpgrade(h, q.targetStar, boxes, q.hero === '周瑜', q.extraBoxName);
-      const gapGold = Math.max(0, plan.needGold - gold);
-      const canNow = !plan.done && gold >= plan.needGold;
+      const plan = planBookUpgrade(h, q.targetStar, simBoxes, q.hero === '周瑜', q.extraBoxName);
+      if (!plan.done) {
+        if (plan.useUniversalCount > 0) {
+          simBoxes.universalCore = Math.max(0, simBoxes.universalCore - plan.useUniversalCount);
+        }
+        if (plan.useExclusiveCount > 0 && q.extraBoxName && simBoxes.exclusiveBook[q.extraBoxName]) {
+          simBoxes.exclusiveBook[q.extraBoxName] = Math.max(0, simBoxes.exclusiveBook[q.extraBoxName] - plan.useExclusiveCount);
+        }
+        cumNeedGold += plan.needGold;
+      }
+      const stepGapGold = plan.done ? 0 : Math.max(0, plan.needGold - gold);
+      const cumGapGold = plan.done ? 0 : Math.max(0, cumNeedGold - gold);
+      const canNow = !plan.done && gold >= cumNeedGold;
+      const canNowSingle = !plan.done && gold >= plan.needGold;
       return {
         ...q,
         curStar: h.hasBook ? h.bookStar : 0,
@@ -1044,11 +1060,14 @@
         useUniversalCount: plan.useUniversalCount,
         useExclusiveCount: plan.useExclusiveCount,
         needGold: plan.needGold,
-        gapGold,
-        days: Math.ceil(gapGold / GOLD_PER_DAY),
+        cumNeedGold: plan.done ? 0 : cumNeedGold,
+        stepGapGold,
+        gapGold: cumGapGold,
+        days: Math.ceil(cumGapGold / GOLD_PER_DAY),
         done: plan.done,
         canNow,
-        conflictsZhouYu: canNow && q.hero !== '周瑜' && zyGapGoldPure > 0,
+        canNowSingle,
+        conflictsZhouYu: canNowSingle && !canNow && q.hero !== '周瑜' && zyGapGoldPure > 0,
       };
     }).filter(Boolean);
 
@@ -2629,14 +2648,14 @@
       }).join('')}`;
 
     document.getElementById('upgradeQueueCard').innerHTML = `
-      <div class="card-title"><span>当场进阶队列（全兵书）</span><span class="badge badge-muted">金契 ${s.gold}</span></div>
+      <div class="card-title"><span>当前进阶队列（全兵书 · 递进）</span><span class="badge badge-muted">金契 ${s.gold}</span></div>
       ${s.queue.length ? s.queue.map((q) => `
         <div class="queue-item">
           <div>
             <strong>${escHtml(q.hero)}</strong> ${q.curStar}★→${q.targetStar}★
-            ${q.conflictsZhouYu ? '<span class="badge badge-red">占周瑜储备</span>' : ''}
+            ${q.conflictsZhouYu ? '<span class="badge badge-red">占周瑜储备</span>' : (!q.done && !q.canNow && q.canNowSingle ? '<span class="badge badge-muted">单步够</span>' : '')}
             ${q.done ? '<span class="badge badge-green">已达标</span>' : (q.canNow ? '<span class="badge badge-green">可进阶</span>' : '')}
-            <div style="font-size:10px;color:var(--muted)">${escHtml(q.label)}${q.boxCnt ? ` · 含专属×${q.boxCnt}` : ''}</div>
+            <div style="font-size:10px;color:var(--muted)">${escHtml(q.label)}${q.boxCnt ? ` · 含专属×${q.boxCnt}` : ''}${!q.done ? ` · 本步${q.needGold}/累计${q.cumNeedGold}金契` : ''}</div>
           </div>
           <div style="text-align:right;font-variant-numeric:tabular-nums">
             ${q.done ? '✓' : (q.canNow ? `<button class="mini-btn" data-up="${escHtml(q.hero)}" data-need="${q.needGold}" data-shards="${q.afterBox}" data-univ="${q.useUniversalCount}" data-excl="${q.useExclusiveCount}" data-box="${escHtml(q.extraBoxName || '')}">换${q.afterBox}卷</button>` : `<span style="color:var(--muted)">差${q.gapGold}金契(${q.days}天)</span>`)}
@@ -3417,7 +3436,7 @@
       metalBoxes: 0,
       day1Before14: false,
       useContribShop: false,
-      contribPts: 14000,
+      contribPts: 16000,
       buyTwoOrders: true,
     };
   }
@@ -3460,12 +3479,16 @@
             for (const k of Object.keys(p.deleted)) { if (validIds.has(k) && p.deleted[k]) deleted[k] = true; }
           }
           const undoStack = Array.isArray(p.undoStack) ? p.undoStack.filter((u) => u && validIds.has(u.id)).slice(-40) : [];
+          const mergedCalc = p.calc && typeof p.calc === 'object' ? { ...defaultKaihuangCalc(), ...p.calc } : defaultKaihuangCalc();
+          if (p.calc && !p.calc.useContribShop && Number(p.calc.contribPts) === 14000) {
+            mergedCalc.contribPts = 16000;
+          }
           kaihuangState = {
             boughtOrder: p.boughtOrder !== false,
             checked,
             deleted,
             undoStack,
-            calc: p.calc && typeof p.calc === 'object' ? { ...defaultKaihuangCalc(), ...p.calc } : defaultKaihuangCalc(),
+            calc: mergedCalc,
             landPlan: p.landPlan && typeof p.landPlan === 'object'
               ? {
                   ...defaultKaihuangLandPlan(),
