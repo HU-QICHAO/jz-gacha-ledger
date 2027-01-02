@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.0.2';
+  const APP_VERSION = '2.0.3';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -3669,14 +3669,15 @@
         </button>` : `<div class="ig-wp-card is-locked"><span class="ig-wp-name">无专武</span></div>`;
 
       const wupoBarHtml = wupoIt ? `
-        <button type="button" class="ig-wupo-bar ${pvWupo === 0 ? 'is-locked' : ''} ${(!expandAll && selectedItemKey === 'wupo') ? 'active' : ''}" data-citem="wupo" id="igWupoBar">
-          ${codexIconHtml('wupo_emblem', '')}
-          <span id="igWupoBarTxt">${pvWupo === 0 ? '武魄 未激' : `武魄 ${WUPO_LEVEL_LABELS[pvWupo]}`}</span>
+        <button type="button" class="ig-wupo-redbar ${pvWupo === 0 ? 'is-locked' : 'is-activated'} ${(!expandAll && selectedItemKey === 'wupo') ? 'active' : ''}" data-citem="wupo" id="igWupoBar" title="${escHtml(wupoIt.title)}（${WUPO_LEVEL_LABELS[pvWupo]}）">
+          <span class="ig-wupo-seg ${pvWupo >= 2 ? 'is-lit' : ''}"></span>
+          <span class="ig-wupo-seg ${pvWupo >= 3 ? 'is-lit' : ''}"></span>
+          <span class="ig-wupo-seg ${pvWupo >= 4 ? 'is-lit' : ''}"></span>
         </button>` : '';
 
       const rowBtns = [
         ...activeSkills.map((it) => {
-          const lvBadge = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`);
+          const lvBadge = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
           return `<button type="button" class="ig-sk-btn ${(!expandAll && it.key === selectedItemKey) ? 'active' : ''}" data-citem="${it.key}" title="${escHtml(it.title)}">
             ${codexIconHtml(it.iconKey, '')}
             <span class="ig-sk-lv" data-cbadge="${it.key}">${lvBadge}</span>
@@ -3684,9 +3685,12 @@
         }),
         ...(bookIt ? [`<button type="button" class="ig-sk-btn is-book-circle ${!effHasBook ? 'is-locked' : ''} ${(!expandAll && bookIt.key === selectedItemKey) ? 'active' : ''}" data-citem="${bookIt.key}" title="${escHtml(bookIt.title)}">
           ${codexIconHtml(bookIt.iconKey, '')}
-          <span class="ig-sk-lv" data-cbadge="${bookIt.key}">${effHasBook ? `${pvBook}★` : '未开'}</span>
+          <span class="ig-sk-lv" data-cbadge="${bookIt.key}">${effHasBook ? `★${pvBook}` : '未开'}</span>
         </button>`] : []),
       ].join('');
+
+      const gr = cx.growth || {};
+      const fmtG = (v) => (v != null && Number.isFinite(Number(v))) ? `(+${Number(v).toFixed(2)})` : '';
 
       const panelHtml = expandAll
         ? displayExpandItems.map(buildSkillCardHtml).join('')
@@ -3743,16 +3747,16 @@
             ${wupoBarHtml}
           </div>
           <div class="ig-attr-rows">
-            <div class="ig-attr-line ${pa.mainKey === 'force' ? 'is-main' : ''}"><span class="ig-attr-lbl">⚔ 武力</span><span class="ig-attr-val" id="pvForce">${pa.force.toFixed(1)}</span></div>
-            <div class="ig-attr-line ${pa.mainKey === 'brain' ? 'is-main' : ''}"><span class="ig-attr-lbl">❖ 智力</span><span class="ig-attr-val" id="pvBrain">${pa.brain.toFixed(1)}</span></div>
-            <div class="ig-attr-line ${pa.mainKey === 'com' ? 'is-main' : ''}"><span class="ig-attr-lbl">🛡 统率</span><span class="ig-attr-val" id="pvCom">${pa.com.toFixed(1)}</span></div>
-            <div class="ig-attr-line"><span class="ig-attr-lbl">♜ 攻城</span><span class="ig-attr-val" id="pvBuild">${pa.buildAtk.toFixed(1)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'force' ? 'is-main' : ''}"><span class="ig-attr-ico">⚔</span><span class="ig-attr-lbl">武力</span><span class="ig-attr-val" id="pvForce">${pa.force.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.force)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'brain' ? 'is-main' : ''}"><span class="ig-attr-ico">❖</span><span class="ig-attr-lbl">智力</span><span class="ig-attr-val" id="pvBrain">${pa.brain.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.brain)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'com' ? 'is-main' : ''}"><span class="ig-attr-ico">🛡</span><span class="ig-attr-lbl">统率</span><span class="ig-attr-val" id="pvCom">${pa.com.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.com)}</span></div>
+            <div class="ig-attr-line"><span class="ig-attr-ico">♜</span><span class="ig-attr-lbl">攻城</span><span class="ig-attr-val" id="pvBuild">${pa.buildAtk.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.buildAtk)}</span></div>
           </div>
         </div>
 
         <div class="ig-skill-bar-wrap">
           <div class="ig-skill-row" id="codexIconBar">${rowBtns}</div>
-          <button type="button" class="mini-btn" id="btnToggleExpandAll" style="flex-shrink:0;">${expandAll ? '收起' : '展开全部'}</button>
+          <div class="ig-sk-subbar"><button type="button" class="mini-btn" id="btnToggleExpandAll">${expandAll ? '收起' : '展开全部'}</button></div>
         </div>
 
         <div id="codexSkillPanel">${panelHtml}</div>
@@ -3826,7 +3830,7 @@
               body.querySelectorAll('[data-cbadge]').forEach((el) => {
                 const it = codexItems.find((x) => x.key === el.dataset.cbadge);
                 if (it && it.kind === 'skill') {
-                  el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`);
+                  el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
                 }
               });
             };
@@ -3865,14 +3869,18 @@
           const wupoBarEl = body.querySelector('#igWupoBar');
           if (wupoBarEl) {
             wupoBarEl.classList.toggle('is-locked', pvWupo === 0);
-            const wt = body.querySelector('#igWupoBarTxt');
-            if (wt) wt.textContent = pvWupo === 0 ? '武魄 未激' : `武魄 ${WUPO_LEVEL_LABELS[pvWupo]}`;
+            wupoBarEl.classList.toggle('is-activated', pvWupo > 0);
+            const segs = wupoBarEl.querySelectorAll('.ig-wupo-seg');
+            if (segs[0]) segs[0].classList.toggle('is-lit', pvWupo >= 2);
+            if (segs[1]) segs[1].classList.toggle('is-lit', pvWupo >= 3);
+            if (segs[2]) segs[2].classList.toggle('is-lit', pvWupo >= 4);
+            if (wupoIt) wupoBarEl.title = `${wupoIt.title}（${WUPO_LEVEL_LABELS[pvWupo]}）`;
           }
           body.querySelectorAll('[data-cbadge]').forEach((el) => {
             const it = codexItems.find((x) => x.key === el.dataset.cbadge);
             if (!it) return;
-            if (it.kind === 'book') el.textContent = effHasBook ? `${pvBook}★` : '未开';
-            else el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 1 ? '1级' : `1→${pvSkillLv}`);
+            if (it.kind === 'book') el.textContent = effHasBook ? `★${pvBook}` : '未开';
+            else el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
           });
           body.querySelectorAll('.ig-sk-btn').forEach((btnEl) => {
             const it = codexItems.find((x) => x.key === btnEl.dataset.citem);
@@ -3916,10 +3924,10 @@
           setTxt('#pvWpVal', effHasBook ? `${pvWp}星` : '未开兵书');
           setTxt('#pvWupoVal', WUPO_LEVEL_LABELS[pvWupo]);
           setTxt('#pvAddPts', `+${pa.addPts}点`);
-          setTxt('#pvForce', pa.force.toFixed(1));
-          setTxt('#pvBrain', pa.brain.toFixed(1));
-          setTxt('#pvCom', pa.com.toFixed(1));
-          setTxt('#pvBuild', pa.buildAtk.toFixed(1));
+          setTxt('#pvForce', pa.force.toFixed(2));
+          setTxt('#pvBrain', pa.brain.toFixed(2));
+          setTxt('#pvCom', pa.com.toFixed(2));
+          setTxt('#pvBuild', pa.buildAtk.toFixed(2));
           setHtml('#pvStarBody', renderStarGlyphs(pvBody, 5, 'body'));
           setHtml('#pvStarBook', renderStarGlyphs(pvBook, 5, 'book'));
           setHtml('#pvStarWp', renderStarGlyphs(effHasWp ? pvWp : 0, 5, 'wp'));
