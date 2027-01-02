@@ -699,8 +699,12 @@ html, body {
 }
 
 .kh-item-fg.is-done {
-  opacity: 0.52;
+  opacity: 1;
   background: #141922;
+}
+
+.kh-item-fg.is-done .kh-item-body {
+  opacity: 0.52;
 }
 
 .kh-item-fg.is-done .kh-item-title {
