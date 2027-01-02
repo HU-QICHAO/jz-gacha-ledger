@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.6.1';
+  const APP_VERSION = '1.6.2';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -531,6 +531,20 @@
         } else if (ev.kind === 'exclusiveBook' && ev.hero) {
           boxes.exclusiveBook[ev.hero] = Math.max(0, (boxes.exclusiveBook[ev.hero] || 0) + (Number(ev.delta) || 0));
         }
+      } else if (ev.type === 'box_open') {
+        const cnt = Math.max(1, Math.min(50, Math.floor(Number(ev.count) || 1)));
+        const part = ev.part === 'body' ? 'body' : 'book';
+        const reqUniv = Math.max(0, Math.floor(Number(ev.useUniversalCount) || 0));
+        if (reqUniv > 0) {
+          const availUniv = Math.max(0, boxes.universalCore || 0);
+          boxes.universalCore = availUniv - Math.min(availUniv, reqUniv);
+        }
+        const reqExcl = Math.max(0, Math.floor(Number(ev.useExclusiveCount) || 0));
+        if (reqExcl > 0 && ev.hero) {
+          const availExcl = Math.max(0, boxes.exclusiveBook[ev.hero] || 0);
+          boxes.exclusiveBook[ev.hero] = availExcl - Math.min(availExcl, reqExcl);
+        }
+        applyDropToHero(heroMap, ev.hero, part, cnt * 10, !!ev.autoUpgrade, true);
       } else if (ev.type === 'zhulu_claim') {
         if (ev.milestone === 200 && !pools.zhulu.claimed200 && pools.zhulu.draws >= 200) {
           pools.zhulu.claimed200 = true;
@@ -749,6 +763,15 @@
       return `${ev.source === 'tavern' ? '散片 ' : ''}${ev.hero}${partLbl}+${ev.amount}${drawPart}${goldPart}`;
     }
     if (ev.type === 'gold_adjust') return `金契 ${ev.delta >= 0 ? '+' : ''}${ev.delta}`;
+    if (ev.type === 'box_open') {
+      const parts = [];
+      if (ev.useExclusiveCount > 0) parts.push(`扣专属×${ev.useExclusiveCount}`);
+      if (ev.useUniversalCount > 0) parts.push(`扣通用×${ev.useUniversalCount}`);
+      return `开箱 ${ev.hero}${ev.part === 'body' ? '本体' : '兵书'}×${ev.count || 1}${parts.length ? `(${parts.join('+')})` : ''}`;
+    }
+    if (ev.type === 'box_adjust') {
+      return `箱子 ${ev.kind === 'universalCore' ? '通用核心' : `${ev.hero}专属书`} ${ev.delta >= 0 ? '+' : ''}${ev.delta}`;
+    }
     if (ev.type === 'hero_calibrate') return `校准 ${ev.hero}`;
     if (ev.type === 'zhulu_claim') return `领取逐鹿${ev.milestone}抽`;
     if (ev.type === 'wish_set') return `心愿设为${ev.pity == null ? '待同步' : ev.pity}`;
@@ -1608,10 +1631,10 @@
       dropRow.innerHTML = `
         <button class="drop-btn drop-btn-core" id="btnDropDirBook">出周瑜兵书</button>
         <button class="drop-btn drop-btn-emp" id="btnDropDirBody">出周瑜本体/其他</button>`;
-      document.getElementById('btnDropDirBook').onclick = () => openDropModal('directed', 'core', '周瑜', 'book');
-      document.getElementById('btnDropDirBody').onclick = () => openDropModal('directed', 'core', '周瑜', 'body');
+      document.getElementById('btnDropDirBook').onclick = () => openDropModal('directed', 'all', '周瑜', 'book', { resetDirDefault: true });
+      document.getElementById('btnDropDirBody').onclick = () => openDropModal('directed', 'all', '周瑜', 'body', { resetDirDefault: true });
     } else if (activePool === 'wish') {
-      dropRow.classList.remove('cols-3');
+      dropRow.classList.add('cols-3');
       const wp = s.pools.wish.pity;
       const pct = wp == null ? 0 : Math.min(100, (wp / WISH_REF) * 100);
       poolEl.innerHTML = `
@@ -1624,9 +1647,11 @@
           </div>
         </div>`;
       dropRow.innerHTML = `
-        <button class="drop-btn drop-btn-cyan" id="btnWishDrop">心愿出货(孙权兵书)</button>
-        <button class="drop-btn drop-btn-emp" id="btnWishInitQuick">补录起始值</button>`;
-      document.getElementById('btnWishDrop').onclick = () => openDropModal('wish', 'emperor', '孙权', 'book');
+        <button class="drop-btn drop-btn-cyan" id="btnWishDrop">心愿目标</button>
+        <button class="drop-btn drop-btn-core" id="btnWishOffDrop">歪出/其他</button>
+        <button class="drop-btn drop-btn-emp" id="btnWishInitQuick">补录水位</button>`;
+      document.getElementById('btnWishDrop').onclick = () => openDropModal('wish', 'all', '孙权', 'book', { resetWishDefault: true });
+      document.getElementById('btnWishOffDrop').onclick = () => openDropModal('wish', 'all', null, 'body', { resetWishDefault: false });
       document.getElementById('btnWishInitQuick').onclick = () => {
         openModal('补录心愿起始水位', `
           <input type="number" class="modal-input" id="mWishVal" min="0" max="100" value="${wp == null ? 0 : wp}" />
@@ -1655,7 +1680,7 @@
       dropRow.innerHTML = `
         <button class="drop-btn drop-btn-green" id="btnZhuluDrop">逐鹿出货</button>
         <button class="drop-btn drop-btn-emp" id="btnZhuluClaim">${s.pools.zhulu.claimed300 ? '300抽已领' : '领200/300节点'}</button>`;
-      document.getElementById('btnZhuluDrop').onclick = () => openDropModal('zhulu', 'core');
+      document.getElementById('btnZhuluDrop').onclick = () => openDropModal('zhulu', 'all');
       document.getElementById('btnZhuluClaim').onclick = () => {
         const zdNow = s.pools.zhulu.draws;
         const can200 = zdNow >= 200 && !s.pools.zhulu.claimed200;
@@ -1718,10 +1743,14 @@
           <span class="gold-num">${s.gold}</span>
           <span style="font-size:11px;color:var(--muted);margin-left:4px;">金契 · 约可换 ${Math.floor(s.gold / GOLD_PER_SHARD)} 碎片</span>
         </div>
-        <button id="btnToggleTodayGold" class="status-toggle ${isSkipped || isNone ? 'off' : 'on'}">
-          ${isSkipped ? '今日未购(0)' : (isNone ? '今日未记(0)' : '今日+15')}
-        </button>
+        <div class="gold-actions">
+          <button type="button" id="btnOpenBoxFromDraw" class="mini-btn">📦 开箱</button>
+          <button id="btnToggleTodayGold" class="status-toggle ${isSkipped || isNone ? 'off' : 'on'}">
+            ${isSkipped ? '今日未购(0)' : (isNone ? '今日未记(0)' : '今日+15')}
+          </button>
+        </div>
       </div>`;
+    document.getElementById('btnOpenBoxFromDraw').onclick = () => openBoxModal();
     document.getElementById('btnToggleTodayGold').onclick = () => {
       ledger.goldDays[s.today] = (isSkipped || isNone) ? 'confirmed' : 'skipped';
       bumpLocalRev();
@@ -1843,11 +1872,219 @@
     });
   }
 
-  function openDropModal(pool, defaultTier, preHero, prePart) {
+  function openBoxModal(preHero, prePart) {
     const s = currentState;
-    const candidates = defaultTier === 'emperor'
-      ? s.heroes.filter((h) => h.tier === '皇' && h.name !== '袁绍')
-      : s.heroes.filter((h) => h.tier !== '皇');
+    if (!s.heroes.length) {
+      showToast('当前无可选武将，请先导入台账');
+      return;
+    }
+    const sorted = s.heroes.slice().sort((a, b) => {
+      const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
+      const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
+      if (ta !== tb) return ta - tb;
+      if ((a.tier === '皇') !== (b.tier === '皇')) return a.tier === '皇' ? -1 : 1;
+      return b.bodyStar + b.bookStar - (a.bodyStar + a.bookStar);
+    });
+    const opts = sorted.map((h) => `<option value="${escHtml(h.name)}" ${h.name === preHero ? 'selected' : ''}>${escHtml(h.name)}（${h.tier === '皇' ? '皇·' : ''}${h.faction}·${h.team}）</option>`).join('');
+    openModal('开启自选箱 / 活动箱', `
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择武将</div>
+      <select class="modal-input" id="mBoxHero">${opts}</select>
+      <div class="pick-grid" style="grid-template-columns:1fr 1fr;">
+        <button type="button" class="pick-btn ${prePart !== 'body' ? 'active purple' : ''}" data-bpart="book">兵书（每箱+10残卷）</button>
+        <button type="button" class="pick-btn ${prePart === 'body' ? 'active' : ''}" data-bpart="body">本体（每箱+10将符）</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:5px;">开启数量</div>
+      <div class="pick-grid" style="grid-template-columns:repeat(3,1fr);">
+        <button type="button" class="pick-btn active" data-bcnt="1">×1</button>
+        <button type="button" class="pick-btn" data-bcnt="2">×2</button>
+        <button type="button" class="pick-btn" data-bcnt="3">×3</button>
+      </div>
+      <input type="number" class="modal-input" id="mBoxCnt" min="1" max="20" value="1" />
+      <div id="mBoxDeductArea" class="box-deduct-panel"></div>
+      <div id="mBoxSummary" class="hint-text" style="margin:6px 0 8px;"></div>
+      <label class="field-row" style="border:none;">
+        <span>满碎片时自动解锁/升星</span>
+        <input type="checkbox" id="mBoxAutoUp" checked />
+      </label>
+      <button class="btn btn-primary btn-full mt-8" id="mBoxConfirm">确认开箱记录</button>
+    `, (body) => {
+      let part = prePart === 'body' ? 'body' : 'book';
+      const heroSel = body.querySelector('#mBoxHero');
+      const cntInput = body.querySelector('#mBoxCnt');
+      const deductArea = body.querySelector('#mBoxDeductArea');
+      const summaryEl = body.querySelector('#mBoxSummary');
+
+      const getSafeCnt = () => {
+        const n = Math.floor(Number(cntInput.value));
+        return Number.isFinite(n) ? Math.max(1, Math.min(20, n)) : 1;
+      };
+
+      const refreshSummary = () => {
+        const hero = heroSel.value;
+        const cnt = getSafeCnt();
+        const exclEl = body.querySelector('#mUseExcl');
+        const univEl = body.querySelector('#mUseUniv');
+        const uExcl = exclEl ? Math.max(0, Math.floor(Number(exclEl.value) || 0)) : 0;
+        const uUniv = univEl ? Math.max(0, Math.floor(Number(univEl.value) || 0)) : 0;
+        const usedTotal = uExcl + uUniv;
+        const extCnt = Math.max(0, cnt - usedTotal);
+        const partLbl = part === 'body' ? '将符' : '残卷';
+        if (usedTotal > cnt) {
+          summaryEl.innerHTML = `<span style="color:var(--red);">扣减总数(${usedTotal})超过开启数量(${cnt})，请调小扣减数</span>`;
+          return;
+        }
+        const deductTxt = [];
+        if (uExcl > 0) deductTxt.push(`扣专属×${uExcl}`);
+        if (uUniv > 0) deductTxt.push(`扣通用×${uUniv}`);
+        if (extCnt > 0) deductTxt.push(`外部/临时箱×${extCnt}`);
+        summaryEl.innerHTML = `将增加 <strong>${escHtml(hero)}</strong> ${partLbl} <strong>+${cnt * 10}</strong> · ${deductTxt.join(' + ')}`;
+      };
+
+      const refreshDeduct = () => {
+        const hero = heroSel.value;
+        const h = s.heroMap[hero];
+        const cnt = getSafeCnt();
+        const availExcl = part === 'book' ? Math.max(0, (s.boxes.exclusiveBook && s.boxes.exclusiveBook[hero]) || 0) : 0;
+        const availUniv = h && h.tier !== '皇' ? Math.max(0, s.boxes.universalCore || 0) : 0;
+        if (availExcl === 0 && availUniv === 0) {
+          deductArea.innerHTML = `<div class="hint-text" style="margin:0;">按活动/皇将/临时箱计入（不扣减台账箱子库存）</div>`;
+        } else {
+          let html = '';
+          if (availExcl > 0) {
+            const defExcl = Math.min(availExcl, cnt);
+            html += `<label class="field-row" style="border:none;padding:3px 0;"><span>扣${escHtml(hero)}专属箱（库存 ${availExcl}）</span><input type="number" id="mUseExcl" min="0" max="${Math.min(availExcl, cnt)}" value="${defExcl}" style="width:68px;" /></label>`;
+          }
+          if (availUniv > 0) {
+            html += `<label class="field-row" style="border:none;padding:3px 0;"><span>扣通用核心箱（库存 ${availUniv}，默认留给周瑜）</span><input type="number" id="mUseUniv" min="0" max="${Math.min(availUniv, cnt)}" value="0" style="width:68px;" /></label>`;
+          }
+          deductArea.innerHTML = html;
+          const exclEl = body.querySelector('#mUseExcl');
+          const univEl = body.querySelector('#mUseUniv');
+          if (exclEl) exclEl.oninput = refreshSummary;
+          if (univEl) univEl.oninput = refreshSummary;
+        }
+        refreshSummary();
+      };
+
+      heroSel.onchange = refreshDeduct;
+      cntInput.oninput = () => {
+        const c = String(getSafeCnt());
+        body.querySelectorAll('[data-bcnt]').forEach((b) => b.classList.toggle('active', b.dataset.bcnt === c));
+        refreshDeduct();
+      };
+      body.querySelectorAll('[data-bpart]').forEach((btn) => {
+        btn.onclick = () => {
+          part = btn.dataset.bpart;
+          body.querySelectorAll('[data-bpart]').forEach((b) => b.classList.remove('active', 'purple'));
+          btn.classList.add('active');
+          if (part === 'book') btn.classList.add('purple');
+          refreshDeduct();
+        };
+      });
+      body.querySelectorAll('[data-bcnt]').forEach((btn) => {
+        btn.onclick = () => {
+          cntInput.value = btn.dataset.bcnt;
+          body.querySelectorAll('[data-bcnt]').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          refreshDeduct();
+        };
+      });
+      refreshDeduct();
+
+      body.querySelector('#mBoxConfirm').onclick = () => {
+        const hero = heroSel.value;
+        const h = s.heroMap[hero];
+        const cnt = Math.floor(Number(cntInput.value));
+        if (!hero || !h || !Number.isFinite(cnt) || cnt < 1 || cnt > 20) {
+          showToast('请输入 1~20 之间的开箱数量');
+          return;
+        }
+        const availExcl = part === 'book' ? Math.max(0, (s.boxes.exclusiveBook && s.boxes.exclusiveBook[hero]) || 0) : 0;
+        const availUniv = h.tier !== '皇' ? Math.max(0, s.boxes.universalCore || 0) : 0;
+        const exclEl = body.querySelector('#mUseExcl');
+        const univEl = body.querySelector('#mUseUniv');
+        const useExclusiveCount = exclEl ? Math.max(0, Math.min(availExcl, Math.floor(Number(exclEl.value) || 0))) : 0;
+        const useUniversalCount = univEl ? Math.max(0, Math.min(availUniv, Math.floor(Number(univEl.value) || 0))) : 0;
+        if (useExclusiveCount + useUniversalCount > cnt) {
+          showToast(`扣减总数(${useExclusiveCount + useUniversalCount})不能超过开启数量(${cnt})`);
+          return;
+        }
+        const autoUpgrade = body.querySelector('#mBoxAutoUp').checked;
+        commitEvent({
+          type: 'box_open',
+          hero,
+          part,
+          count: cnt,
+          useExclusiveCount,
+          useUniversalCount,
+          autoUpgrade,
+        });
+        closeModal();
+        showToast(`已开箱：${hero}${part === 'body' ? '本体' : '兵书'}×${cnt}`);
+      };
+    });
+  }
+
+  function openBoxAdjustModal() {
+    const s = currentState;
+    const renderAdjust = (body) => {
+      const st = currentState;
+      const exclEntries = Object.entries(st.boxes.exclusiveBook || {}).filter(([, v]) => v > 0);
+      const coreHeroes = st.heroes.filter((h) => h.tier !== '皇').sort((a, b) => {
+        const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
+        const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
+        if (ta !== tb) return ta - tb;
+        return b.bodyStar + b.bookStar - (a.bodyStar + a.bookStar);
+      });
+      const opts = coreHeroes.map((h) => `<option value="${escHtml(h.name)}">${escHtml(h.name)}（${h.faction}·${h.team}）</option>`).join('');
+      body.innerHTML = `
+        <div class="box-deduct-panel" style="margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span>通用核心自选箱：<strong>${st.boxes.universalCore || 0}</strong> 个</span>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="mini-btn" id="mUnivMinus" ${(st.boxes.universalCore || 0) <= 0 ? 'disabled' : ''}>-1</button>
+              <button type="button" class="mini-btn" id="mUnivPlus">+1</button>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">调整核心专属兵书箱库存</div>
+        <select class="modal-input" id="mAdjExclHero">${opts}</select>
+        <div class="btn-grid-2" style="margin-bottom:10px;">
+          <button type="button" class="btn btn-outline" id="mExclMinus">该武将专属 -1</button>
+          <button type="button" class="btn btn-primary" id="mExclPlus">该武将专属 +1</button>
+        </div>
+        <div class="hint-text">当前专属箱库存：${exclEntries.length ? exclEntries.map(([k, v]) => `${escHtml(k)}×${v}`).join('、') : '暂无'}</div>
+      `;
+      body.querySelector('#mUnivMinus').onclick = () => { commitEvent({ type: 'box_adjust', kind: 'universalCore', delta: -1 }); renderAdjust(body); };
+      body.querySelector('#mUnivPlus').onclick = () => { commitEvent({ type: 'box_adjust', kind: 'universalCore', delta: 1 }); renderAdjust(body); };
+      body.querySelector('#mExclMinus').onclick = () => {
+        const hero = body.querySelector('#mAdjExclHero').value;
+        if (!hero) return;
+        commitEvent({ type: 'box_adjust', kind: 'exclusiveBook', hero, delta: -1 });
+        renderAdjust(body);
+      };
+      body.querySelector('#mExclPlus').onclick = () => {
+        const hero = body.querySelector('#mAdjExclHero').value;
+        if (!hero) return;
+        commitEvent({ type: 'box_adjust', kind: 'exclusiveBook', hero, delta: 1 });
+        renderAdjust(body);
+      };
+    };
+    if (!s.heroes.length) {
+      showToast('当前无可选武将，请先导入台账');
+      return;
+    }
+    openModal('管理箱子库存', '', renderAdjust);
+  }
+
+  function openDropModal(pool, defaultTier, preHero, prePart, opts) {
+    const o = opts || {};
+    const s = currentState;
+    const candidates = defaultTier === 'all'
+      ? s.heroes.slice()
+      : (defaultTier === 'emperor'
+        ? s.heroes.filter((h) => h.tier === '皇' && h.name !== '袁绍')
+        : s.heroes.filter((h) => h.tier !== '皇'));
     if (!candidates.length) {
       showToast('当前无可选武将，请先导入台账');
       return;
@@ -1861,10 +2098,11 @@
       const ta = TOP5_TEAMS.has(a.team) ? 0 : 1;
       const tb = TOP5_TEAMS.has(b.team) ? 0 : 1;
       if (ta !== tb) return ta - tb;
+      if (defaultTier === 'all' && (a.tier === '皇') !== (b.tier === '皇')) return a.tier === '皇' ? -1 : 1;
       return b.bodyStar + b.bookStar - (a.bodyStar + a.bookStar);
     });
 
-    const opts = sortedCandidates.map((h) => `<option value="${escHtml(h.name)}" ${h.name === preHero ? 'selected' : ''}>${escHtml(h.name)}（${h.faction}·${h.team}）</option>`).join('');
+    const optsHtml = sortedCandidates.map((h) => `<option value="${escHtml(h.name)}" ${h.name === preHero ? 'selected' : ''}>${escHtml(h.name)}（${h.tier === '皇' ? '皇·' : ''}${h.faction}·${h.team}）</option>`).join('');
     let tailBtns = '';
     if (recentBatch > 0) {
       const maxBtn = Math.min(recentBatch - 1, 4);
@@ -1875,7 +2113,7 @@
 
     openModal(`${pool === 'main' ? (defaultTier === 'emperor' ? '大卡池 · 出三皇' : '大卡池 · 出核心') : (pool === 'directed' ? '定向池出货' : pool === 'wish' ? '心愿池出货' : '逐鹿池出货')}`, `
       <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">选择武将</div>
-      <select class="modal-input" id="mDropHero">${opts}</select>
+      <select class="modal-input" id="mDropHero">${optsHtml}</select>
       <div class="pick-grid" style="grid-template-columns:1fr 1fr;">
         <button type="button" class="pick-btn ${prePart !== 'body' ? 'active purple' : ''}" data-part="book">兵书（+10残卷）</button>
         <button type="button" class="pick-btn ${prePart === 'body' ? 'active' : ''}" data-part="body">本体（+10将符）</button>
@@ -1898,8 +2136,8 @@
         <span>满碎片时自动进阶升星</span>
         <input type="checkbox" id="mAutoUp" checked />
       </label>
-      ${pool === 'wish' ? `<label class="field-row" style="border:none;"><span>重置心愿水位为 0</span><input type="checkbox" id="mResetWish" checked /></label>` : ''}
-      ${pool === 'directed' ? `<label class="field-row" style="border:none;"><span>重置定向水位为 0</span><input type="checkbox" id="mResetDir" checked /></label>` : ''}
+      ${pool === 'wish' ? `<label class="field-row" style="border:none;"><span>重置心愿水位为 0</span><input type="checkbox" id="mResetWish" ${o.resetWishDefault !== false ? 'checked' : ''} /></label>` : ''}
+      ${pool === 'directed' ? `<label class="field-row" style="border:none;"><span>重置定向水位为 0</span><input type="checkbox" id="mResetDir" ${o.resetDirDefault !== false ? 'checked' : ''} /></label>` : ''}
       <button class="btn btn-primary btn-full mt-8" id="mDropConfirm">确认出货记录</button>
     `, (body) => {
       let part = prePart || 'book';
@@ -1924,6 +2162,8 @@
       body.querySelector('#mDropConfirm').onclick = () => {
         const hero = body.querySelector('#mDropHero').value;
         if (!hero) return;
+        const pickedHero = s.heroMap[hero];
+        const resolvedTier = defaultTier === 'all' ? (pickedHero && pickedHero.tier === '皇' ? 'emperor' : 'core') : defaultTier;
         const addOne = body.querySelector('#mAddOne').checked;
         if (tailInput && !addOne) {
           const tv = Number(tailInput.value);
@@ -1935,7 +2175,7 @@
         commitEvent({
           type: 'drop',
           pool,
-          dropTier: defaultTier,
+          dropTier: resolvedTier,
           hero,
           part,
           addOne,
@@ -1954,12 +2194,25 @@
   function renderHeroesTab() {
     const s = currentState;
     const t = s.totals;
+    const exclParts = Object.entries(s.boxes.exclusiveBook || {}).filter(([, v]) => v > 0).map(([k, v]) => `${escHtml(k)}×${v}`);
+    const boxSummaryText = (s.boxes.universalCore || 0) > 0 || exclParts.length
+      ? `通用核心×${s.boxes.universalCore || 0}${exclParts.length ? ` · 专属：${exclParts.join('、')}` : ''}`
+      : '无库存箱';
     document.getElementById('heroSummaryCard').innerHTML = `
       <div class="summary-grid">
         <div class="summary-box"><div class="num" style="color:var(--gold)">${t.totalRed}红/${t.totalCards}张</div><div class="lbl">总养成(${s.heroes.length}将)</div></div>
         <div class="summary-box"><div class="num">${t.empRed}/${t.empCards}</div><div class="lbl">皇将</div></div>
         <div class="summary-box"><div class="num">${t.coreRed}/${t.coreCards}</div><div class="lbl">核心</div></div>
+      </div>
+      <div class="box-strip">
+        <span class="box-strip-text">📦 ${boxSummaryText}</span>
+        <div class="box-strip-actions">
+          <button type="button" class="mini-btn" id="btnOpenBoxFromHeroes">开箱</button>
+          <button type="button" class="mini-btn" id="btnManageBoxes">±管箱</button>
+        </div>
       </div>`;
+    document.getElementById('btnOpenBoxFromHeroes').onclick = () => openBoxModal();
+    document.getElementById('btnManageBoxes').onclick = () => openBoxAdjustModal();
 
     document.getElementById('dragonsCard').innerHTML = `
       <div class="card-title"><span>三龙进度（满5星兵书）</span><span class="badge badge-gold">${s.dragonDoneCount}/3 · 缺 ${s.dragonGapCards} 张</span></div>
@@ -2773,7 +3026,7 @@
       if (activeHistFilter === 'main' && ev.pool !== 'main') continue;
       if (activeHistFilter === 'drop' && ev.type !== 'drop') continue;
       if (activeHistFilter === 'other' && !['directed', 'wish', 'zhulu'].includes(ev.pool)) continue;
-      if (activeHistFilter === 'resource' && !['shard', 'gold_adjust', 'hero_calibrate', 'box_adjust', 'zhulu_claim', 'wish_set'].includes(ev.type)) continue;
+      if (activeHistFilter === 'resource' && !['shard', 'box_open', 'gold_adjust', 'hero_calibrate', 'box_adjust', 'zhulu_claim', 'wish_set'].includes(ev.type)) continue;
       items.push({ ev, live: true });
     }
     // Append historical baseline drops when showing all/main/drop
