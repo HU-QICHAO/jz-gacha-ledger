@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.1.2';
+  const APP_VERSION = '2.2.0';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -3645,13 +3645,15 @@
 
     function buildGradePillsHtml(gradeText) {
       const str = String(gradeText || '');
-      const iconMap = { '盾': 'soldier_dun', '弓': 'soldier_gong', '骑': 'soldier_qi' };
+      const keyMap = { '盾': 'dun', '弓': 'gong', '骑': 'qi' };
       const parts = [];
       for (const name of ['盾', '弓', '骑']) {
         const m = str.match(new RegExp(name + '([SABC])'));
         const g = m ? m[1] : 'C';
-        const bgUrl = getCardUiSrc(`syx_${g.toLowerCase()}`);
-        parts.push(`<div class="ig-grade-pill g-${g.toLowerCase()}" style="background-image:url('${bgUrl}')"><span class="ig-grade-left"><img class="ig-grade-ico" src="${getCardUiSrc(iconMap[name])}" alt="" /><span>${name}兵</span></span><span class="ig-grade-letter">${g}</span></div>`);
+        const gl = g.toLowerCase();
+        const bgUrl = getCardUiSrc(`syx_${gl}`);
+        const icoUrl = getCardUiSrc(`soldier_${keyMap[name]}_${gl}`);
+        parts.push(`<div class="ig-grade-pill g-${gl}" style="background-image:url('${bgUrl}')"><span class="ig-grade-left"><img class="ig-grade-ico" src="${icoUrl}" alt="" /><span>${name}兵</span></span><span class="ig-grade-letter">${g}</span></div>`);
       }
       return parts.join('');
     }
@@ -3789,10 +3791,10 @@
             ${wupoBarHtml}
           </div>
           <div class="ig-attr-rows">
-            <div class="ig-attr-line ${pa.mainKey === 'force' ? 'is-main' : ''}"><span class="ig-attr-ico">⚔</span><span class="ig-attr-lbl">武力</span><span class="ig-attr-val" id="pvForce">${pa.force.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.force)}</span></div>
-            <div class="ig-attr-line ${pa.mainKey === 'brain' ? 'is-main' : ''}"><span class="ig-attr-ico">❖</span><span class="ig-attr-lbl">智力</span><span class="ig-attr-val" id="pvBrain">${pa.brain.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.brain)}</span></div>
-            <div class="ig-attr-line ${pa.mainKey === 'com' ? 'is-main' : ''}"><span class="ig-attr-ico">🛡</span><span class="ig-attr-lbl">统率</span><span class="ig-attr-val" id="pvCom">${pa.com.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.com)}</span></div>
-            <div class="ig-attr-line"><span class="ig-attr-ico">♜</span><span class="ig-attr-lbl">攻城</span><span class="ig-attr-val" id="pvBuild">${pa.buildAtk.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.buildAtk)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'force' ? 'is-main' : ''}"><span class="ig-attr-ico"><svg class="ig-attr-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M20.7 3.3a1 1 0 0 0-1.4 0l-9.9 9.9-2.1-2.1-1.4 1.4 1.8 1.8-4.4 4.4 1.4 1.4 4.4-4.4 1.8 1.8 1.4-1.4-2.1-2.1 9.9-9.9a1 1 0 0 0 0-1.4z"/></svg></span><span class="ig-attr-lbl">武力</span><span class="ig-attr-val" id="pvForce">${pa.force.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.force)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'brain' ? 'is-main' : ''}"><span class="ig-attr-ico"><svg class="ig-attr-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a6 6 0 0 0-4 10.5V16a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.5A6 6 0 0 0 12 3zm-2 16h4v1.5a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V19z"/></svg></span><span class="ig-attr-lbl">智力</span><span class="ig-attr-val" id="pvBrain">${pa.brain.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.brain)}</span></div>
+            <div class="ig-attr-line ${pa.mainKey === 'com' ? 'is-main' : ''}"><span class="ig-attr-ico"><svg class="ig-attr-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V5l-8-3zm0 3.1l5 1.9V11c0 3.9-2.2 7.1-5 8.3V5.1z"/></svg></span><span class="ig-attr-lbl">统率</span><span class="ig-attr-val" id="pvCom">${pa.com.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.com)}</span></div>
+            <div class="ig-attr-line"><span class="ig-attr-ico"><svg class="ig-attr-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M4 4h3v3h2V4h3v3h2V4h3v3h3v13H4V4zm5 12h6v-3a3 3 0 0 0-6 0v3z"/></svg></span><span class="ig-attr-lbl">攻城</span><span class="ig-attr-val" id="pvBuild">${pa.buildAtk.toFixed(2)}</span><span class="ig-attr-grow">${fmtG(gr.buildAtk)}</span></div>
           </div>
         </div>
 
@@ -3890,6 +3892,7 @@
             panel.innerHTML = cur ? buildSkillCardHtml(cur) : '';
           }
           bindInlineSkillSlider();
+          const wupoIt = codexItems.find((it) => it.kind === 'wupo') || null;
           const effHasBook = !!(h.hasBook || pvBook > 0);
           const effHasWp = effHasBook;
           const wpCardEl = body.querySelector('#igWpCard');

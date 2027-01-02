@@ -1,21 +1,25 @@
 :root {
-  --bg: #0e1118;
-  --surface: #171c27;
-  --surface-2: #202736;
-  --border: #2c3548;
-  --text: #edf1f8;
-  --muted: #98a2b8;
-  --gold: #f0c25c;
-  --gold-dim: rgba(240, 194, 92, 0.16);
-  --purple: #b48cff;
-  --purple-dim: rgba(180, 140, 255, 0.16);
-  --cyan: #57c7e5;
-  --cyan-dim: rgba(87, 199, 229, 0.16);
-  --green: #4fd18b;
-  --green-dim: rgba(79, 209, 139, 0.16);
-  --red: #f26d6d;
-  --red-dim: rgba(242, 109, 109, 0.16);
-  --accent: #f0c25c;
+  --bg: #14161a;
+  --surface: #1c1f24;
+  --surface-2: #24272d;
+  --border: rgba(186, 156, 92, 0.28);
+  --border-dim: rgba(255, 255, 255, 0.08);
+  --text: #eae4d5;
+  --muted: #9a9486;
+  --gold: #e5b94c;
+  --gold-dim: rgba(229, 185, 76, 0.16);
+  --parchment: #dcd7ca;
+  --parchment-ink: #24211c;
+  --purple: #a78bd6;
+  --purple-dim: rgba(167, 139, 214, 0.16);
+  --cyan: #7daec7;
+  --cyan-dim: rgba(125, 174, 199, 0.16);
+  --green: #54c97e;
+  --green-dim: rgba(84, 201, 126, 0.16);
+  --red: #d95c54;
+  --red-dim: rgba(217, 92, 84, 0.16);
+  --accent: #e5b94c;
+  --font-serif: "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
   --nav-h: 56px;
   --safe-b: env(safe-area-inset-bottom, 0px);
 }
@@ -75,7 +79,7 @@ html, body {
   justify-content: space-between;
   padding: calc(8px + env(safe-area-inset-top, 0px)) 14px 8px;
   border-bottom: 1px solid var(--border);
-  background: rgba(14, 17, 24, 0.96);
+  background: rgba(20, 22, 26, 0.96);
   flex-shrink: 0;
 }
 
@@ -464,7 +468,7 @@ html, body {
 }
 
 .draw-btn-main {
-  background: linear-gradient(135deg, #c9942a, #f0c25c);
+  background: linear-gradient(135deg, #c9942a, #e5b94c);
   color: #16120a;
   border: none;
 }
@@ -1203,7 +1207,7 @@ html, body {
   background-repeat: no-repeat;
   background-position: center;
   border: none;
-  color: #eef1f7;
+  color: #eae4d5;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
   gap: 2px;
 }
@@ -1510,7 +1514,7 @@ html, body {
 }
 
 .ig-attr-val {
-  color: #eef1f7;
+  color: #eae4d5;
   font-weight: 700;
   font-size: 12.5px;
 }
@@ -2911,7 +2915,7 @@ html, body {
 }
 
 .btn-full { width: 100%; }
-.btn-primary { background: linear-gradient(135deg, #c9942a, #f0c25c); color: #16120a; }
+.btn-primary { background: linear-gradient(135deg, #c9942a, #e5b94c); color: #16120a; }
 .btn-outline { background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
 .btn-danger-outline { background: var(--red-dim); border: 1px solid rgba(242, 109, 109, 0.4); color: var(--red); }
 .file-label { cursor: pointer; }
@@ -3069,4 +3073,180 @@ html, body {
   .portrait-frame.is-maxed .burn-caustic-flow {
     animation: none !important;
   }
+}
+
+/* ================= v2.2.0 统一游戏原版风格（墨石炭灰 + 青铜鎏金 + 宣纸选中签） ================= */
+.top-bar {
+  background: linear-gradient(180deg, #1d2026, #16181d);
+  border-bottom: 1px solid rgba(186, 156, 92, 0.34);
+  font-family: var(--font-serif);
+}
+
+.bottom-nav {
+  background: linear-gradient(180deg, #1a1c21, #14161a);
+  border-top: 1px solid rgba(186, 156, 92, 0.34);
+}
+
+.nav-btn {
+  font-family: var(--font-serif);
+  color: #9a9486;
+}
+
+.nav-btn.active {
+  color: #e5b94c;
+  box-shadow: inset 0 2px 0 #e5b94c;
+  background: radial-gradient(ellipse at 50% 0%, rgba(229, 185, 76, 0.14), transparent 72%);
+}
+
+.card,
+.pool-card,
+.skill-card,
+.pv-box,
+.hero-plan-card,
+.kh-stage-card,
+.kh-tool-drawer,
+.summary-tile {
+  border-radius: 3px;
+  border: 1px solid rgba(186, 156, 92, 0.26);
+  background: linear-gradient(180deg, rgba(31, 34, 39, 0.96), rgba(24, 27, 31, 0.98));
+  box-shadow: inset 0 1px 0 rgba(235, 210, 148, 0.06);
+}
+
+.modal-sheet {
+  border-radius: 4px 4px 0 0;
+  border: 1px solid rgba(186, 156, 92, 0.34);
+  border-bottom: none;
+  background: linear-gradient(180deg, #1d2025, #15171b);
+}
+
+.modal-header {
+  border-bottom: 1px solid rgba(186, 156, 92, 0.26);
+  background: rgba(24, 26, 31, 0.92);
+}
+
+.section-title,
+.card-title,
+.modal-title,
+.hero-card-name,
+.pool-title,
+.skill-head,
+.kh-stage-title {
+  font-family: var(--font-serif);
+  letter-spacing: 0.3px;
+}
+
+/* 宣纸白选中签（严格复刻游戏参考图「总览」页签） */
+.chip,
+.filter-chip,
+.seg-btn,
+.tab-pill,
+.sub-tab {
+  background: #22252b;
+  border: 1px solid rgba(186, 156, 92, 0.28);
+  border-radius: 2px;
+  color: #d8d2c2;
+  font-family: var(--font-serif);
+}
+
+.chip.active,
+.filter-chip.active,
+.seg-btn.active,
+.tab-pill.active,
+.sub-tab.active {
+  background: #dcd7ca;
+  color: #24211c;
+  border-color: #b8a98a;
+  border-radius: 2px;
+  font-weight: 800;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45), inset 0 0 0 2.5px rgba(130, 112, 76, 0.3);
+}
+
+/* 按钮与滑条 */
+.btn,
+.mini-btn {
+  background: #25282f;
+  border: 1px solid rgba(186, 156, 92, 0.32);
+  color: #e4decb;
+  border-radius: 2px;
+  font-family: var(--font-serif);
+}
+
+.btn-primary,
+.draw-btn.primary {
+  background: linear-gradient(180deg, #8c6d32, #5e471e);
+  border: 1px solid #c9a458;
+  color: #fff4d6;
+  border-radius: 2px;
+  font-family: var(--font-serif);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+
+input[type="range"] {
+  accent-color: #d8ad4c;
+}
+
+/* 适性条右侧圆心精确对齐（实测 syx_*.webp 圆心在 83% 处） */
+.ig-grade-pill {
+  position: relative;
+  padding: 0 24px 0 6px;
+  height: 24px;
+}
+
+.ig-grade-pill .ig-grade-letter {
+  position: absolute;
+  left: 83%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: auto;
+  height: auto;
+  line-height: 1;
+  font-weight: 900;
+  font-size: 11px;
+  font-family: Georgia, "Times New Roman", serif;
+  color: #f6f1e4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+/* 属性行单色 SVG 图标 */
+.ig-attr-svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+  color: #d7d2c6;
+}
+
+.ig-attr-line.is-main .ig-attr-svg {
+  color: #e5b94c;
+}
+
+/* 兵书星标防压缩 */
+.ig-sk-btn.is-book-circle .ig-book-star-wrap {
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ig-sk-btn.is-book-circle .ig-book-star-img {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  margin: 0 -1.5px;
+  object-fit: contain;
+}
+
+/* 技能卡片底部统一定调 */
+.skill-card.book {
+  border-color: rgba(201, 164, 88, 0.45);
+}
+
+.skill-card.weapon {
+  border-color: rgba(229, 185, 76, 0.52);
 }

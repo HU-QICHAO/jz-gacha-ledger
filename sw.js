@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'jz-ledger-';
-const CACHE_NAME = `${CACHE_PREFIX}v47`;
+const CACHE_NAME = `${CACHE_PREFIX}v48`;
 const NET_TIMEOUT_MS = 4500;
 const ASSETS = [
   './',
@@ -38,8 +38,20 @@ const ASSETS = [
   './card_ui/syx_c.webp',
   './card_ui/syx_s.webp',
   './card_ui/soldier_dun.webp',
+  './card_ui/soldier_dun_a.webp',
+  './card_ui/soldier_dun_b.webp',
+  './card_ui/soldier_dun_c.webp',
+  './card_ui/soldier_dun_s.webp',
   './card_ui/soldier_gong.webp',
+  './card_ui/soldier_gong_a.webp',
+  './card_ui/soldier_gong_b.webp',
+  './card_ui/soldier_gong_c.webp',
+  './card_ui/soldier_gong_s.webp',
   './card_ui/soldier_qi.webp',
+  './card_ui/soldier_qi_a.webp',
+  './card_ui/soldier_qi_b.webp',
+  './card_ui/soldier_qi_c.webp',
+  './card_ui/soldier_qi_s.webp',
   './card_ui/tag_pill_bg.webp',
   './card_ui/wp_lock.webp',
   './card_ui/skill_lv_bg.webp',
