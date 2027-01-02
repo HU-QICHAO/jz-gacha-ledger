@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.6.2';
+  const APP_VERSION = '1.6.3';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
   const WUPO_LEVEL_LABELS = ['未激活', '激活', '1级', '2级', '3级'];
@@ -32,6 +32,26 @@
     { hero: '张飞', targetStar: 4, label: '1队盾 · 下季专属预期' },
     { hero: '小乔', targetStar: 4, label: '2队弓 · 双满书主线' },
     { hero: '孙策', targetStar: 3, label: '5队盾 · 破3节点' },
+  ];
+
+  const DEFAULT_ROSTER_SUPPLEMENTS = [
+    {
+      id: 1043,
+      name: '夏侯惇',
+      faction: '魏',
+      tier: '核心',
+      team: '待编队',
+      owned: false,
+      bodyStar: 0,
+      bodyShards: 0,
+      hasBook: false,
+      bookStar: 0,
+      bookShards: 0,
+      hasWeapon: false,
+      weaponStar: 0,
+      wupoLevel: 0,
+      note: 'S10逐鹿英豪新核心（盾A/弓B/骑S）',
+    },
   ];
 
   /* ================= Utilities (Beijing UTC+8) ================= */
@@ -366,6 +386,15 @@
 
     const heroMap = {};
     for (const h of snap.heroes) heroMap[h.name] = h;
+    if (snap.heroes.length > 0) {
+      for (const sup of DEFAULT_ROSTER_SUPPLEMENTS) {
+        if (!heroMap[sup.name]) {
+          const item = clone(sup);
+          snap.heroes.push(item);
+          heroMap[item.name] = item;
+        }
+      }
+    }
 
     const pools = snap.pools;
     const dailyDraws = snap.dailyDraws || {};
@@ -548,6 +577,10 @@
       } else if (ev.type === 'zhulu_claim') {
         if (ev.milestone === 200 && !pools.zhulu.claimed200 && pools.zhulu.draws >= 200) {
           pools.zhulu.claimed200 = true;
+          if (ev.addXiahouDun && heroMap['夏侯惇']) {
+            applyDropToHero(heroMap, '夏侯惇', 'body', 10, true, true);
+            applyDropToHero(heroMap, '夏侯惇', 'book', 10, true, true);
+          }
         }
         if (ev.milestone === 300 && !pools.zhulu.claimed300 && pools.zhulu.draws >= 300) {
           pools.zhulu.claimed300 = true;
@@ -1688,11 +1721,11 @@
         openModal('领取逐鹿累计节点', `
           <div class="hint-text" style="margin-bottom:10px;">当前逐鹿累计 <strong>${zdNow}</strong> 抽（需满 200 / 300 抽才可领取）。</div>
           <div class="btn-grid-2">
-            <button class="btn btn-outline" id="mClaim200" ${can200 ? '' : 'disabled'}>${s.pools.zhulu.claimed200 ? '200抽已领' : '领200抽'}</button>
+            <button class="btn btn-outline" id="mClaim200" ${can200 ? '' : 'disabled'}>${s.pools.zhulu.claimed200 ? '200抽已领' : '领200抽(夏侯惇1+1)'}</button>
             <button class="btn btn-primary" id="mClaim300" ${can300 ? '' : 'disabled'}>${s.pools.zhulu.claimed300 ? '300抽已领' : '领300抽(+1通用书)'}</button>
           </div>
         `, (body) => {
-          body.querySelector('#mClaim200').onclick = () => { if (!can200) return; commitEvent({ type: 'zhulu_claim', milestone: 200 }); closeModal(); };
+          body.querySelector('#mClaim200').onclick = () => { if (!can200) return; commitEvent({ type: 'zhulu_claim', milestone: 200, addXiahouDun: true }); closeModal(); showToast('已领200抽：夏侯惇本体+兵书(1+1)'); };
           body.querySelector('#mClaim300').onclick = () => { if (!can300) return; commitEvent({ type: 'zhulu_claim', milestone: 300, addUniversalBox: true }); closeModal(); showToast('通用核心自选 +1（可直接点周瑜）'); };
         });
       };
