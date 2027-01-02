@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.1.1';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -3672,6 +3672,19 @@
       const activeSkills = codexItems.filter((it) => it.kind === 'skill');
       const displayExpandItems = codexItems.filter((it) => it.kind !== 'bookSkill');
 
+      const renderBookStars = (unlocked, star) => {
+        if (!unlocked) return '<span class="ig-book-star-num">未开</span>';
+        const n = Math.max(0, Math.min(5, Number(star) || 0));
+        if (n === 0) return '<span class="ig-book-star-num">0★</span>';
+        return Array.from({ length: n }, () => `<img class="ig-book-star-img" src="${getCardUiSrc('star_on')}" alt="" />`).join('');
+      };
+      const renderWpStars = (unlocked, star) => {
+        if (!unlocked) return '';
+        const n = Math.max(0, Math.min(5, Number(star) || 0));
+        if (n === 0) return '';
+        return Array.from({ length: n }, () => `<img class="ig-wp-star-img" src="${getCardUiSrc('star_on')}" alt="" />`).join('');
+      };
+
       const wpFullSrc = getWeaponFullSrc(h.id);
       const wpFallbackSrc = getCodexIconSrc(`wp_${h.id}`);
       const wpCardHtml = weaponIt ? `
@@ -3679,6 +3692,7 @@
           <span class="ig-wp-tag">专属</span>
           <img class="ig-wp-ico" src="${wpFullSrc}" alt="${escHtml(weaponIt.title)}" onerror="this.onerror=null;this.src='${wpFallbackSrc}'" />
           ${!effHasWp ? '<span class="ig-wp-lock" id="igWpLock">🔒</span>' : ''}
+          <span class="ig-wp-stars" id="igWpStars">${renderWpStars(effHasWp, pvWp)}</span>
           <span class="ig-wp-hex" id="igWpLv">${effHasWp ? `+${pvWp}` : '未开书'}</span>
           <span class="ig-wp-name">${escHtml(weaponIt.title)}</span>
         </button>` : `<div class="ig-wp-card is-locked"><span class="ig-wp-name">无专武</span></div>`;
@@ -3710,7 +3724,7 @@
         ...(bookIt ? [`<button type="button" class="ig-sk-btn is-book-circle ${!effHasBook ? 'is-locked' : ''} ${(!expandAll && bookIt.key === selectedItemKey) ? 'active' : ''}" data-citem="${bookIt.key}" title="${escHtml(bookIt.title)}">
           ${codexIconHtml(bookIt.iconKey, 'ig-book-img')}
           ${ornateBookSvg}
-          <span class="ig-book-star-wrap" data-cbadge="${bookIt.key}">${effHasBook ? `<img class="ig-book-star-img" src="${getCardUiSrc('star_on')}" alt="" />${pvBook > 1 ? `<span class="ig-book-star-num">${pvBook}</span>` : ''}` : '<span class="ig-book-star-num">未开</span>'}</span>
+          <span class="ig-book-star-wrap" data-cbadge="${bookIt.key}">${renderBookStars(effHasBook, pvBook)}</span>
         </button>`] : []),
       ].join('');
 
@@ -3885,6 +3899,11 @@
             wpCardEl.classList.toggle('is-locked', !effHasWp);
             const wpLvEl = body.querySelector('#igWpLv');
             if (wpLvEl) wpLvEl.textContent = effHasWp ? `+${pvWp}` : '未开书';
+            const wpStarsEl = body.querySelector('#igWpStars');
+            if (wpStarsEl) {
+              const wn = effHasWp ? Math.max(0, Math.min(5, Number(pvWp) || 0)) : 0;
+              wpStarsEl.innerHTML = wn > 0 ? Array.from({ length: wn }, () => `<img class="ig-wp-star-img" src="${getCardUiSrc('star_on')}" alt="" />`).join('') : '';
+            }
             const wpLockEl = body.querySelector('#igWpLock');
             if (!effHasWp && !wpLockEl) {
               const span = document.createElement('span');
@@ -3912,9 +3931,12 @@
             const it = codexItems.find((x) => x.key === el.dataset.cbadge);
             if (!it) return;
             if (it.kind === 'book') {
-              el.innerHTML = effHasBook
-                ? `<img class="ig-book-star-img" src="${getCardUiSrc('star_on')}" alt="" />${pvBook > 1 ? `<span class="ig-book-star-num">${pvBook}</span>` : ''}`
-                : '<span class="ig-book-star-num">未开</span>';
+              const bn = Math.max(0, Math.min(5, Number(pvBook) || 0));
+              el.innerHTML = !effHasBook
+                ? '<span class="ig-book-star-num">未开</span>'
+                : (bn === 0
+                  ? '<span class="ig-book-star-num">0★</span>'
+                  : Array.from({ length: bn }, () => `<img class="ig-book-star-img" src="${getCardUiSrc('star_on')}" alt="" />`).join(''));
             } else {
               el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
             }
