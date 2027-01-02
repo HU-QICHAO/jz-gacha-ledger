@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '2.0.3';
+  const APP_VERSION = '2.1.0';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -1623,6 +1623,13 @@
     const ch = escHtml((name || '?').slice(0, 1));
     if (!src) return `<span class="hero-avatar-fallback">${ch}</span>`;
     return `<img class="${cls || 'hero-avatar'}" src="${src}" alt="${ch}" loading="lazy" onerror="this.style.display='none'" />`;
+  }
+
+  function getWeaponFullSrc(heroId) {
+    if (typeof window !== 'undefined' && window.__EMBEDDED_WEAPON_IMG__ && window.__EMBEDDED_WEAPON_IMG__[String(heroId)]) {
+      return window.__EMBEDDED_WEAPON_IMG__[String(heroId)];
+    }
+    return `./weapon_img/${heroId}.webp`;
   }
 
   function getCodexIconSrc(key) {
@@ -3277,9 +3284,10 @@
   }
 
   function renderStarGlyphs(filled, total, cls) {
+    const lit = Math.max(0, Math.min(total, Number(filled) || 0));
     let out = '';
     for (let i = 0; i < total; i++) {
-      out += i < filled ? '★' : '<span class="star-dim">☆</span>';
+      out += `<img class="ig-detail-star" src="${getCardUiSrc(i < lit ? 'star_on' : 'star_off')}" alt="" />`;
     }
     return `<span class="star-glyphs ${cls}">${out}</span>`;
   }
@@ -3637,11 +3645,16 @@
 
     function buildGradePillsHtml(gradeText) {
       const str = String(gradeText || '');
+      const iconSvg = {
+        '盾': '<svg class="ig-grade-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6c0 5.5 3.4 9.7 8 11 4.6-1.3 8-5.5 8-11V5l-8-3z"/></svg>',
+        '弓': '<svg class="ig-grade-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 19L19 5M19 5c-2.5 7.5-7 12-14 14M19 5H13M19 5v6"/></svg>',
+        '骑': '<svg class="ig-grade-svg" viewBox="0 0 24 24" fill="currentColor"><path d="M19 7l-3-3-4 1-3 3-2 4 3 1-2 6h3l2-4 2 4h3l-1-6 3-3-1-3zm-5 1a1 1 0 110 2 1 1 0 010-2z"/></svg>',
+      };
       const parts = [];
       for (const name of ['盾', '弓', '骑']) {
         const m = str.match(new RegExp(name + '([SABC])'));
         const g = m ? m[1] : 'C';
-        parts.push(`<div class="ig-grade-pill g-${g.toLowerCase()}"><span>${name}兵</span><span class="ig-grade-letter">${g}</span></div>`);
+        parts.push(`<div class="ig-grade-pill g-${g.toLowerCase()}"><span class="ig-grade-left">${iconSvg[name]}<span>${name}兵</span></span><span class="ig-grade-letter">${g}</span></div>`);
       }
       return parts.join('');
     }
@@ -3659,21 +3672,32 @@
       const activeSkills = codexItems.filter((it) => it.kind === 'skill');
       const displayExpandItems = codexItems.filter((it) => it.kind !== 'bookSkill');
 
+      const wpFullSrc = getWeaponFullSrc(h.id);
+      const wpFallbackSrc = getCodexIconSrc(`wp_${h.id}`);
       const wpCardHtml = weaponIt ? `
         <button type="button" class="ig-wp-card ${!effHasWp ? 'is-locked' : ''} ${(!expandAll && selectedItemKey === 'weapon') ? 'active' : ''}" data-citem="weapon" id="igWpCard">
           <span class="ig-wp-tag">专属</span>
-          ${codexIconHtml(weaponIt.iconKey, 'ig-wp-ico')}
+          <img class="ig-wp-ico" src="${wpFullSrc}" alt="${escHtml(weaponIt.title)}" onerror="this.onerror=null;this.src='${wpFallbackSrc}'" />
           ${!effHasWp ? '<span class="ig-wp-lock" id="igWpLock">🔒</span>' : ''}
-          <span class="ig-wp-lv" id="igWpLv">${effHasWp ? `+${pvWp}` : '未开书'}</span>
+          <span class="ig-wp-hex" id="igWpLv">${effHasWp ? `+${pvWp}` : '未开书'}</span>
           <span class="ig-wp-name">${escHtml(weaponIt.title)}</span>
         </button>` : `<div class="ig-wp-card is-locked"><span class="ig-wp-name">无专武</span></div>`;
 
       const wupoBarHtml = wupoIt ? `
         <button type="button" class="ig-wupo-redbar ${pvWupo === 0 ? 'is-locked' : 'is-activated'} ${(!expandAll && selectedItemKey === 'wupo') ? 'active' : ''}" data-citem="wupo" id="igWupoBar" title="${escHtml(wupoIt.title)}（${WUPO_LEVEL_LABELS[pvWupo]}）">
-          <span class="ig-wupo-seg ${pvWupo >= 2 ? 'is-lit' : ''}"></span>
-          <span class="ig-wupo-seg ${pvWupo >= 3 ? 'is-lit' : ''}"></span>
-          <span class="ig-wupo-seg ${pvWupo >= 4 ? 'is-lit' : ''}"></span>
+          <img class="ig-wupo-track-img" src="${getCardUiSrc('wupo_bar_bg')}" alt="" />
+          <img class="ig-wupo-seg-img s1" src="${getCardUiSrc('wupo_bar_lit')}" alt="" style="${pvWupo >= 2 ? '' : 'display:none;'}" />
+          <img class="ig-wupo-seg-img s2" src="${getCardUiSrc('wupo_bar_lit')}" alt="" style="${pvWupo >= 3 ? '' : 'display:none;'}" />
+          <img class="ig-wupo-seg-img s3" src="${getCardUiSrc('wupo_bar_lit')}" alt="" style="${pvWupo >= 4 ? '' : 'display:none;'}" />
         </button>` : '';
+
+      const ornateBookSvg = `<svg class="ig-book-ornate" viewBox="0 0 64 64" fill="none">
+        <rect x="2" y="2" width="60" height="60" stroke="#9b7d42" stroke-width="1.6"/>
+        <path d="M2 12H12V2M52 2V12H62M62 52H52V62M12 62V52H2" stroke="#c9a555" stroke-width="1.6"/>
+        <circle cx="32" cy="32" r="29" stroke="#e4c36d" stroke-width="2.4"/>
+        <circle cx="32" cy="32" r="25.5" stroke="#6c5222" stroke-width="1.4"/>
+        <path d="M26 3L32 8L38 3" stroke="#f0d484" stroke-width="1.6" fill="#5e461d"/>
+      </svg>`;
 
       const rowBtns = [
         ...activeSkills.map((it) => {
@@ -3684,10 +3708,15 @@
           </button>`;
         }),
         ...(bookIt ? [`<button type="button" class="ig-sk-btn is-book-circle ${!effHasBook ? 'is-locked' : ''} ${(!expandAll && bookIt.key === selectedItemKey) ? 'active' : ''}" data-citem="${bookIt.key}" title="${escHtml(bookIt.title)}">
-          ${codexIconHtml(bookIt.iconKey, '')}
-          <span class="ig-sk-lv" data-cbadge="${bookIt.key}">${effHasBook ? `★${pvBook}` : '未开'}</span>
+          ${codexIconHtml(bookIt.iconKey, 'ig-book-img')}
+          ${ornateBookSvg}
+          <span class="ig-book-star-wrap" data-cbadge="${bookIt.key}">${effHasBook ? `<img class="ig-book-star-img" src="${getCardUiSrc('star_on')}" alt="" />${pvBook > 1 ? `<span class="ig-book-star-num">${pvBook}</span>` : ''}` : '<span class="ig-book-star-num">未开</span>'}</span>
         </button>`] : []),
       ].join('');
+
+      const tagsHtml = Array.isArray(cx.tags) && cx.tags.length
+        ? `<div class="ig-tag-row">${cx.tags.map((tg) => `<span class="ig-tag-pill">${escHtml(tg)}</span>`).join('')}</div>`
+        : '';
 
       const gr = cx.growth || {};
       const fmtG = (v) => (v != null && Number.isFinite(Number(v))) ? `(+${Number(v).toFixed(2)})` : '';
@@ -3723,6 +3752,7 @@
               ${cx.wupo ? `<div class="star-line"><span class="star-line-lbl">武魄</span><span id="pvStarWupo">${renderWupoGlyphs(pvWupo)}</span></div>` : ''}
             </div>
             <div class="ig-grade-row">${buildGradePillsHtml(cx.soldierGradeText)}</div>
+            ${tagsHtml}
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--muted);">
               <span>主属性：${escHtml(cx.forceType)}</span>
               <span class="badge badge-gold" id="pvAddPts">+${pa.addPts}点</span>
@@ -3870,17 +3900,24 @@
           if (wupoBarEl) {
             wupoBarEl.classList.toggle('is-locked', pvWupo === 0);
             wupoBarEl.classList.toggle('is-activated', pvWupo > 0);
-            const segs = wupoBarEl.querySelectorAll('.ig-wupo-seg');
-            if (segs[0]) segs[0].classList.toggle('is-lit', pvWupo >= 2);
-            if (segs[1]) segs[1].classList.toggle('is-lit', pvWupo >= 3);
-            if (segs[2]) segs[2].classList.toggle('is-lit', pvWupo >= 4);
+            const s1 = wupoBarEl.querySelector('.ig-wupo-seg-img.s1');
+            const s2 = wupoBarEl.querySelector('.ig-wupo-seg-img.s2');
+            const s3 = wupoBarEl.querySelector('.ig-wupo-seg-img.s3');
+            if (s1) s1.style.display = pvWupo >= 2 ? '' : 'none';
+            if (s2) s2.style.display = pvWupo >= 3 ? '' : 'none';
+            if (s3) s3.style.display = pvWupo >= 4 ? '' : 'none';
             if (wupoIt) wupoBarEl.title = `${wupoIt.title}（${WUPO_LEVEL_LABELS[pvWupo]}）`;
           }
           body.querySelectorAll('[data-cbadge]').forEach((el) => {
             const it = codexItems.find((x) => x.key === el.dataset.cbadge);
             if (!it) return;
-            if (it.kind === 'book') el.textContent = effHasBook ? `★${pvBook}` : '未开';
-            else el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
+            if (it.kind === 'book') {
+              el.innerHTML = effHasBook
+                ? `<img class="ig-book-star-img" src="${getCardUiSrc('star_on')}" alt="" />${pvBook > 1 ? `<span class="ig-book-star-num">${pvBook}</span>` : ''}`
+                : '<span class="ig-book-star-num">未开</span>';
+            } else {
+              el.textContent = it.raw.levelMax === 1 ? '固定' : (pvSkillLv === 10 ? '10' : (pvSkillLv === 1 ? '1' : `1→${pvSkillLv}`));
+            }
           });
           body.querySelectorAll('.ig-sk-btn').forEach((btnEl) => {
             const it = codexItems.find((x) => x.key === btnEl.dataset.citem);
