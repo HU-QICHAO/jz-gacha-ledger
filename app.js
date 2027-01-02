@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.9.5';
+  const APP_VERSION = '1.9.6';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -185,7 +185,7 @@
         expLimit: g.expLimit,
         overExpLimit: curLv > g.expLimit,
         fallback,
-        sweepHint: fromLv < 7 ? '换地打(6章前无扫荡)' : '扫荡/换高地',
+        sweepHint: fromLv < 3 ? '内城开荒' : (fromLv < 7 ? '外城换地打(6章前无扫荡)' : '扫荡/翻高地'),
       });
     }
 
@@ -360,8 +360,8 @@
     { id: 'c3_b3', stage: 's1', cat: 'build', lv: '3章·升3本', title: '升君主殿3级，校场2级，解锁共鸣', detail: '共鸣后全队等级同步。', subs: ['君主殿 3级', '校场 2级（上阵2将）', '解锁共鸣'] },
     { id: 'c3_land', stage: 's1', cat: 'land', lv: '3章·收尾', title: '4块内城地升2级 + 建荟英楼', detail: '优先升2块林场补木头。', subs: ['2块林场 2级', '另外2块内城地 2级', '建造荟英楼'] },
     { id: 'c4_b4', stage: 's1', cat: 'build', lv: '4章·升4本', title: '升3级后冲君主殿4级、校场4级', detail: '解锁第2队。', subs: ['募兵所/磨坊/木工坊 3级', '君主殿 4级', '校场 4级（开2队）'] },
-    { id: 'c45_land', stage: 's1', cat: 'land', lv: '4~5章·3级', title: '双队各2将打外城4级地（盾/弓）', detail: '50势/块；天赋：伐异·埋伏·兵势·守卫。', subs: ['占3块外城4级地（150势过4章）', '补到6块外城4级地（300势过5章）'] },
-    { id: 'c4_rush7', stage: 's1', cat: 'land', lv: '4章·冲7级', title: '换打外城4级地冲7级', detail: '6章才解扫荡，现在只能换地打。', subs: ['武将冲到 7级', '2队带兵 2000', '4块内城地 3级'] },
+    { id: 'c45_land', stage: 's1', cat: 'land', lv: '4章·3→7级', title: '双队各2将打外城4级地（盾/弓），换地冲7级', detail: '50势/块；6章前无扫荡，换打外城4级地升7级；天赋：伐异·埋伏·兵势·守卫。', subs: ['占3块外城4级地（150势过4章）', '换打外城4级地冲到 7级', '2队带兵 2000', '4块内城地 3级'] },
+    { id: 'c4_rush7', stage: 's1', cat: 'land', lv: '5章·300势', title: '外城补到6块4级地（凑300势力）', detail: '50势/块，补满300势过5章主线。', subs: ['外城凑满 6块4级地（300势力）'] },
     { id: 'c5_tech', stage: 's1', cat: 'tech', lv: '5章·养成', title: '共鸣10级、天赋4次、林场4级', detail: '', subs: ['共鸣 10级', '天赋学习 4次', '1块林场 4级'] },
     { id: 'c5_land', stage: 's1', cat: 'land', lv: '5章·7级', title: '7级打内城5级地（盾/弓）', detail: '1200经验/块，2100/小时。', subs: ['内城5级地（盾/弓）'] },
     { id: 'c5_tt', stage: 's1', cat: 'tuntian', lv: '5章·省令', title: '建四方馆1级 + 屯田开屯立刻取消', detailPaid: '退回令牌，首屯留给8级地。', detailFree: '退回令牌，免费令全留8级地。', subs: ['四方馆 1级', '低级地开屯触发任务', '立刻放地/取消退令'] },
@@ -382,11 +382,13 @@
     // 阶段三：第 9~12 章
     { id: 'c89_land', stage: 's3', cat: 'land', lv: '9章·22级', title: '22级打外城8级地（凑4200势力）', detail: '3500经验/块，3900/小时，240势/块。', subs: ['外城换占约18块8级地（4320势）'] },
     { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '首次真屯田：外城8级地', detailPaid: '石场+林场约1:1。', detailFree: '全屯短板石/木，禁屯粮铜。', subs: ['外城8级石场/林场开屯'] },
-    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·收尾', title: '科技20级、破贼5、技能60，凑59万繁荣', detail: '8本军事府上限4级；以下全升完达59.2万（不点城防）。', subs: ['弓攻Ⅰ/骑攻Ⅰ/弓防Ⅰ/骑防Ⅰ 各5级（共20级）', '破贼平寇第5章 + 技能总级 60', '民居 1→7级 + 钱庄 1→7级', '募兵所/木料仓/石料库/木工坊/石作坊 升8级 + 磨坊 7级', '弓兵营/骑兵营/盾兵营 7→8级（凑满59.2万）'] },
+    { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·养成', title: '科技20级、破贼第5章、技能总级60', detail: '一阶弓/骑攻防各5级即达20级。', subs: ['弓攻Ⅰ/骑攻Ⅰ/弓防Ⅰ/骑防Ⅰ 各5级（共20级）', '破贼平寇第5章', '技能总级 60'] },
+    { id: 'c9_clout', stage: 's3', cat: 'build', lv: '9章·59万繁荣', title: '凑59万繁荣度（8本零城防精确点法）', detail: '8本军事府上限4级；以下全升完实达59.2万。', subs: ['民居 1→7级 + 钱庄 1→7级', '募兵所/木料仓/石料库/木工坊/石作坊 升8级', '磨坊 7级 + 弓兵营/骑兵营/盾兵营 7→8级'] },
     { id: 'c910_b9', stage: 's3', cat: 'build', lv: '10章·升9本', title: '直冲君主殿9级 → 军事府7/研学馆2/弓兵营9', detail: '9章已凑够59万；9本解锁军事府5~7级。', subs: ['2队带兵 10000 + 技能总级 80', '君主殿 9级', '军事府 4→7级 + 研学馆 2级', '弓兵营 9级（二阶弓）'] },
     { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '10章·27级', title: '扫荡8级冲27级，打外城9级+内城转换', detail: '4700经验/块，270势/块。', subs: ['扫荡8级地到 27级', '打外城9级地', '1块内城地 8级', '内城资源地转换 1次'] },
     { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '扫荡9级冲31级，打外城10级地', detail: '二阶弓 + 草丛埋伏 + 姜维武力≥181。', subs: ['扫荡9级地到 31级', '打外城10级地'] },
-    { id: 'c11_tech', stage: 's3', cat: 'tech', lv: '11章·收尾', title: '科技35级、技能100、8000势力，凑74万繁荣', detail: '9本军事府上限7级；以下补完达74.8万（不点城防）。', subs: ['盾攻Ⅰ/盾防Ⅰ/集火减伤Ⅰ 各5级（累计35级）', '破贼第7章 + 技能总级 100', '外城凑 8000势力（约27块10级地）', '募兵所/骑兵营(二阶骑)/木工坊/石作坊/木料仓/石料库 升9级', '磨坊 8级 + 粮谷仓 8级（凑满74.8万）'] },
+    { id: 'c11_tech', stage: 's3', cat: 'tech', lv: '11章·养成', title: '科技35级、破贼第7章、技能100、8000势力', detail: '外城约27块10级地达8000势力。', subs: ['盾攻Ⅰ/盾防Ⅰ/集火减伤Ⅰ 各5级（累计35级）', '破贼平寇第7章 + 技能总级 100', '外城凑 8000势力（约27块10级地）'] },
+    { id: 'c11_clout', stage: 's3', cat: 'build', lv: '11章·74万繁荣', title: '凑74万繁荣度（9本零城防精确点法）', detail: '9本军事府上限7级；以下补完实达74.8万。', subs: ['募兵所/骑兵营(二阶骑)/木工坊/石作坊 升9级', '木料仓/石料库 升9级 + 磨坊/粮谷仓 升8级'] },
     { id: 'c1112_b10', stage: 's3', cat: 'build', lv: '12章·升10本', title: '直冲君主殿10级 → 校场10级/军事府9级', detail: '11章已凑够74万；10本解锁校场10（开3队）与军事府8~9级。', subs: ['君主殿 10级', '校场 7→10级（上阵9将，共鸣同步）', '军事府 7→9级'] },
     { id: 'c12_tech', stage: 's3', cat: 'tech', lv: '12章·养成', title: '共鸣30级、天赋12次、内城地9级', detail: '', subs: ['共鸣 30级', '天赋学习 12次', '1块内城地 9级'] },
     { id: 'c1012_sweep', stage: 's3', cat: 'sweep', lv: '12章·扫荡', title: '扫荡外城10级地冲36级', detail: '5900经验/块。', subs: ['扫荡10级地到 36级'] },
@@ -403,8 +405,8 @@
     // 阶段五：第 15~17 章
     { id: 'c15_sweep', stage: 's5', cat: 'sweep', lv: '15章·扫荡', title: '三阶弓/骑满(90级)，扫荡12级冲40级', detail: '', subs: ['三阶弓/骑攻防全满（90级）', '扫荡12级地到 40级'] },
     { id: 'c15_land', stage: 's5', cat: 'land', lv: '15章·40级', title: '40级打内城13级地', detail: '三阶兵 + 三阶满 + 姜维武力≥201；后可转贾诩/司马懿。', subs: ['打内城13级地（12800经验/块）'] },
-    { id: 'c15_b13', stage: 's5', cat: 'build', lv: '15章·升13本', title: '补齐131万升君主殿13级 → 军事府13/校场13（4队）', detail: '不点城防需补1.8万繁荣；外城11/12级地320/340势/块。', subs: ['募兵所/木工坊/石作坊/木料仓/石料库 12级', '盾兵营 11级（或磨坊/粮谷仓 12级）', '君主殿 13级 + 军事府 13级 + 校场 13级', '外城凑 12000势力 + 破贼14 + 2队18500兵'] },
-    { id: 'c16_b14', stage: 's5', cat: 'build', lv: '16章·升14本', title: '凑154万升君主殿14级，12500势力，8块11级地', detail: '低级外城地翻高1级净增20势。', subs: ['募兵所/木工坊/石作坊/磨坊/木料仓/石料库/粮谷仓 13级', '盾兵营 11级（未升则补）', '君主殿 14级', '8块内城地 11级 + 12500势力 + 破贼16'] },
+    { id: 'c15_b13', stage: 's5', cat: 'build', lv: '15章·升13本', title: '补齐131万升君主殿13级 → 军事府13/校场13（4队）', detail: '不点城防需补1.8万繁荣；外城11/12级地320/340势/块。', subs: ['募兵所/木工坊/石作坊/木料仓/石料库 升12级', '盾兵营 升11级（凑满131万）', '君主殿 13级 + 军事府 13级 + 校场 13级', '外城凑 12000势力 + 破贼14 + 2队18500兵'] },
+    { id: 'c16_b14', stage: 's5', cat: 'build', lv: '16章·升14本', title: '凑154万升君主殿14级，12500势力，8块11级地', detail: '低级外城地翻高1级净增20势。', subs: ['募兵所/木工坊/石作坊/磨坊/木料仓/石料库/粮谷仓 升13级', '君主殿 14级', '8块内城地 11级 + 12500势力 + 破贼16'] },
     { id: 'c1617_land', stage: 's5', cat: 'land', lv: '16~17章·41级', title: '扫荡13冲41，打14级地，冲42开15', detail: '≥12级军事府 + 姜维武力≥208。', subs: ['扫荡13级地到 41级', '打内城14级地（15200经验/块）', '扫荡14级地到 42级尝试15级地'] },
     { id: 'c17_b15', stage: 's5', cat: 'build', lv: '17章·升15本', title: '凑180万升君主殿15级 → 研学馆4/军事府15/四阶兵', detail: '全程不点城防。', subs: ['军事府/募兵所/木工坊/石作坊/磨坊/木料仓/石料库/粮谷仓 14级', '弓兵营/骑兵营 14级 + 盾兵营 13级 + 钱庄 12级', '君主殿 15级', '军事府 15级 + 研学馆 4级', '弓兵营 15级 + 骑兵营 15级（四阶兵）'] },
     { id: 'c17_tech', stage: 's5', cat: 'tech', lv: '17章·收尾', title: '破贼18、外城13000势力', detail: '科技早已到70级。', subs: ['外城翻占12/13级地至 13000势力', '破贼平寇第18章'] },
@@ -1506,9 +1508,10 @@
   let dirtyTabs = { draw: true, heroes: true, guide: true, history: true, settings: true };
   let kaihuangState = null;
   let guideFilterCat = 'ALL';
-  let guideTeamExpanded = false;
-  let guideCalcExpanded = false;
-  let guideLandExpanded = false;
+  let guideActiveTool = null; // null | 'team' | 'calc' | 'land'
+  const guideExpandedSteps = new Set();
+  const guideStageToggle = {};
+  let guideHideDone = false;
   let uiPref = loadUiPref();
   let activeTab = uiPref.tab || 'draw';
   let activePool = uiPref.pool || 'main';
@@ -3795,7 +3798,20 @@
         moved = false;
         return;
       }
-      khToggleCheck(itemId);
+      if (e.target && e.target.closest('.kh-sub-list')) return;
+      if (e.target && e.target.closest('.kh-check')) {
+        e.stopPropagation();
+        khToggleCheck(itemId);
+        return;
+      }
+      const step = KAIHUANG_STEPS.find((x) => x.id === itemId);
+      if (step && Array.isArray(step.subs) && step.subs.length) {
+        if (guideExpandedSteps.has(itemId)) guideExpandedSteps.delete(itemId);
+        else guideExpandedSteps.add(itemId);
+        renderGuideTab();
+      } else {
+        khToggleCheck(itemId);
+      }
     });
   }
 
@@ -3817,6 +3833,36 @@
     return v >= 100 ? v.toFixed(1).replace(/\.0$/, '') + '万' : v.toFixed(2).replace(/\.?0+$/, '') + '万';
   }
 
+  function openGuideMoreModal(ks, deletedCount) {
+    openModal('开荒清单管理', `
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        ${deletedCount > 0 ? `<button type="button" class="btn btn-primary btn-full" id="mKhRestoreAll">恢复已划掉条目（${deletedCount}项）</button>` : '<div class="hint-text" style="margin:0;">当前没有已划掉的条目。</div>'}
+        <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-top:4px;">重置将清空所有打勾与划掉记录，恢复为完整的 ${KAIHUANG_STEPS.length} 条开荒步骤（不影响抽卡台账数据）。</div>
+        <button type="button" class="btn btn-danger-outline btn-full" id="mKhDoReset">重置开荒清单</button>
+      </div>
+    `, (body) => {
+      const rBtn = body.querySelector('#mKhRestoreAll');
+      if (rBtn) {
+        rBtn.onclick = () => {
+          ks.deleted = {};
+          saveKaihuangState();
+          closeModal();
+          renderGuideTab();
+          showToast('已恢复全部划掉条目');
+        };
+      }
+      body.querySelector('#mKhDoReset').onclick = () => {
+        const keepOrder = ks.boughtOrder;
+        kaihuangState = defaultKaihuangState();
+        kaihuangState.boughtOrder = keepOrder;
+        saveKaihuangState();
+        closeModal();
+        renderGuideTab();
+        showToast('开荒清单已重置');
+      };
+    });
+  }
+
   function renderGuideTab() {
     const ks = loadKaihuangState();
     if (!ks.calc) ks.calc = defaultKaihuangCalc();
@@ -3831,7 +3877,11 @@
     const doneCount = KAIHUANG_STEPS.filter((it) => ks.checked[it.id] || ks.deleted[it.id]).length;
     const deletedCount = totalCount - activeSteps.length;
     const pct = totalCount ? Math.round((doneCount / totalCount) * 100) : 0;
-    const currentStep = KAIHUANG_STEPS.find((it) => !ks.deleted[it.id] && !ks.checked[it.id]) || null;
+    const curIdx = KAIHUANG_STEPS.findIndex((it) => !ks.deleted[it.id] && !ks.checked[it.id]);
+    const currentStep = curIdx >= 0 ? KAIHUANG_STEPS[curIdx] : null;
+    const nextStep = curIdx >= 0
+      ? KAIHUANG_STEPS.slice(curIdx + 1).find((it) => !ks.deleted[it.id] && !ks.checked[it.id]) || null
+      : null;
     const currentDetail = currentStep
       ? (currentStep.detailPaid ? (ks.boughtOrder ? currentStep.detailPaid : currentStep.detailFree) : currentStep.detail)
       : '';
@@ -3840,15 +3890,21 @@
     headerEl.innerHTML = `
       <div class="kh-team-card">
         <div class="kh-head-row">
-          <span class="kh-title">S10-11 开荒执行清单</span>
+          <span class="kh-title">S10-11 开荒</span>
           <div class="kh-tuntian-switch" role="group" aria-label="屯田令开关">
             <button type="button" class="kh-tt-btn ${ks.boughtOrder ? 'active' : ''}" id="btnKhPaid">已购屯田令</button>
-            <button type="button" class="kh-tt-btn ${!ks.boughtOrder ? 'active' : ''}" id="btnKhFree">未购(免费)</button>
+            <button type="button" class="kh-tt-btn ${!ks.boughtOrder ? 'active' : ''}" id="btnKhFree">免费</button>
           </div>
         </div>
-        <div class="kh-progress-bar">
-          <span style="flex-shrink:0;font-variant-numeric:tabular-nums;">已完成 <strong style="color:var(--gold);">${doneCount}</strong>/${totalCount}（${pct}%）</span>
-          <div class="progress-track" style="flex:1;margin:0;"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
+        <div class="kh-toolbar">
+          <div class="kh-progress-bar" style="flex:1;min-width:0;">
+            <span style="flex-shrink:0;font-variant-numeric:tabular-nums;"><strong style="color:var(--gold);">${doneCount}</strong>/${totalCount}（${pct}%）</span>
+            <div class="progress-track" style="flex:1;margin:0;"><div class="progress-fill fill-gold" style="width:${pct}%"></div></div>
+          </div>
+          <div class="kh-toolbar-btns">
+            <button type="button" class="mini-btn" id="btnKhUndo" ${ks.undoStack.length ? '' : 'disabled'}>↶ 撤销</button>
+            <button type="button" class="mini-btn" id="btnKhMore">更多</button>
+          </div>
         </div>
         ${currentStep ? `
           <div class="kh-current-card">
@@ -3873,21 +3929,15 @@
                 }).join('')}
               </div>
             ` : ''}
+            ${nextStep ? `<div class="kh-next-preview">下一步：${escHtml(nextStep.lv)} · ${escHtml(nextStep.title)}</div>` : ''}
           </div>
         ` : `<div class="kh-current-card kh-current-done">🎉 全部开荒任务已完成！</div>`}
-        <div class="kh-toolbar">
-          <div class="kh-toolbar-btns">
-            <button type="button" class="mini-btn" id="btnKhToggleTeam">${guideTeamExpanded ? '收起速查 ▲' : '阵容/科技速查 ▼'}</button>
-            <button type="button" class="mini-btn" id="btnKhToggleCalc">${guideCalcExpanded ? '收起计时 ▲' : '⏱ 资源箱/升本计时'}</button>
-            <button type="button" class="mini-btn" id="btnKhToggleLand">${guideLandExpanded ? '收起打地 ▲' : '🗺 跨级打地规划'}</button>
-          </div>
-          <div class="kh-toolbar-btns">
-            <button type="button" class="mini-btn" id="btnKhUndo" ${ks.undoStack.length ? '' : 'disabled'}>↶ 撤销</button>
-            ${deletedCount > 0 ? `<button type="button" class="mini-btn" id="btnKhRestore">恢复(${deletedCount})</button>` : ''}
-            <button type="button" class="mini-btn" id="btnKhReset">重置</button>
-          </div>
+        <div class="kh-tool-tabs" role="tablist" aria-label="开荒工具">
+          <button type="button" class="kh-tool-tab ${guideActiveTool === 'team' ? 'is-active' : ''}" data-khtool="team">阵容速查</button>
+          <button type="button" class="kh-tool-tab ${guideActiveTool === 'calc' ? 'is-active' : ''}" data-khtool="calc">⏱ 升本计时</button>
+          <button type="button" class="kh-tool-tab ${guideActiveTool === 'land' ? 'is-active' : ''}" data-khtool="land">🗺 打地规划</button>
         </div>
-        ${guideTeamExpanded ? `
+        ${guideActiveTool === 'team' ? `
           <div class="kh-team-box">
             <div><strong>1队</strong>：诸葛亮 + 姜维(主1) + 庞统(主2) · 13级地后可转贾诩/司马懿</div>
             <div><strong>2队</strong>：马超/典韦/曹操(主2副1) · 天赋：伐异·埋伏·兵势·守卫</div>
@@ -3904,7 +3954,7 @@
             </div>
           </div>
         ` : ''}
-        ${guideCalcExpanded ? `
+        ${guideActiveTool === 'calc' ? `
           <div class="kh-calc-panel" id="khCalcPanel">
             <div class="kh-calc-presets">
               <button type="button" class="mini-btn" data-khpre="1,8,9">8→9本</button>
@@ -3936,7 +3986,7 @@
             <div class="kh-calc-res" id="khCalcResult"></div>
           </div>
         ` : ''}
-        ${guideLandExpanded ? `
+        ${guideActiveTool === 'land' ? `
           <div class="kh-land-panel" id="khLandPanel">
             <div class="kh-land-top">
               <div class="kh-pair" style="font-size:11px;color:var(--muted);">
@@ -3965,10 +4015,15 @@
 
     headerEl.querySelector('#btnKhPaid').onclick = () => { ks.boughtOrder = true; saveKaihuangState(); renderGuideTab(); };
     headerEl.querySelector('#btnKhFree').onclick = () => { ks.boughtOrder = false; saveKaihuangState(); renderGuideTab(); };
-    headerEl.querySelector('#btnKhToggleTeam').onclick = () => { guideTeamExpanded = !guideTeamExpanded; renderGuideTab(); };
-    headerEl.querySelector('#btnKhToggleCalc').onclick = () => { guideCalcExpanded = !guideCalcExpanded; renderGuideTab(); };
-    headerEl.querySelector('#btnKhToggleLand').onclick = () => { guideLandExpanded = !guideLandExpanded; renderGuideTab(); };
+    headerEl.querySelectorAll('[data-khtool]').forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.dataset.khtool;
+        guideActiveTool = guideActiveTool === key ? null : key;
+        renderGuideTab();
+      };
+    });
     headerEl.querySelector('#btnKhUndo').onclick = khUndo;
+    headerEl.querySelector('#btnKhMore').onclick = () => openGuideMoreModal(ks, deletedCount);
     const curDoneBtn = headerEl.querySelector('#btnKhCurDone');
     if (curDoneBtn && currentStep) curDoneBtn.onclick = () => khToggleCheck(currentStep.id);
     const curSkipBtn = headerEl.querySelector('#btnKhCurSkip');
@@ -3977,7 +4032,7 @@
       cb.onchange = () => khToggleSub(cb.dataset.substep, Number(cb.dataset.subidx));
     });
 
-    if (guideCalcExpanded) {
+    if (guideActiveTool === 'calc') {
       const resEl = headerEl.querySelector('#khCalcResult');
       const shopRowEl = headerEl.querySelector('#khCShopRow');
       const updateCalc = () => {
@@ -4016,7 +4071,7 @@
           : '';
         const d14Note = r.wait14Min > 0 ? `（含距14:00起产等待 ${fmtDurationMin(r.wait14Min)}）` : '';
         resEl.innerHTML = `
-          <div><strong>${escHtml(r.name)} ${r.fromLv}→${r.toLv}</strong> 需木 <strong>${fmtWan(r.totalW)}</strong> · 石 <strong>${fmtWan(r.totalM)}</strong></div>
+          <div><strong>${escHtml(r.name)} ${r.fromLv}→${r.toLv}</strong> 需木 <strong>${fmtWan(r.totalW)}</strong> · 石 <strong>${fmtWan(r.totalM)}</strong> <span class="kh-dim">（仅计木/石主瓶颈）</span></div>
           ${shopNote}
           ${boxNote}
           <div>补齐后仍缺：木 <strong>${fmtWan(r.remW)}</strong> · 石 <strong>${fmtWan(r.remM)}</strong></div>
@@ -4039,7 +4094,7 @@
       updateCalc();
     }
 
-    if (guideLandExpanded) {
+    if (guideActiveTool === 'land') {
       const landResEl = headerEl.querySelector('#khLandResult');
       const updateLand = () => {
         const minLv = {};
@@ -4095,41 +4150,25 @@
       }
       updateLand();
     }
-    const rstDelBtn = headerEl.querySelector('#btnKhRestore');
-    if (rstDelBtn) {
-      rstDelBtn.onclick = () => {
-        ks.deleted = {};
-        saveKaihuangState();
-        renderGuideTab();
-        showToast('已恢复全部删去条目');
-      };
-    }
-    headerEl.querySelector('#btnKhReset').onclick = () => {
-      openModal('重置开荒清单', `
-        <div style="font-size:13px;line-height:1.6;margin-bottom:12px;">将清空所有打勾与删去记录，恢复为完整的 ${KAIHUANG_STEPS.length} 条开荒步骤（不影响抽卡台账数据）。</div>
-        <button class="btn btn-danger-outline btn-full" id="mKhDoReset">确认重置</button>
-      `, (body) => {
-        body.querySelector('#mKhDoReset').onclick = () => {
-          const keepOrder = ks.boughtOrder;
-          kaihuangState = defaultKaihuangState();
-          kaihuangState.boughtOrder = keepOrder;
-          saveKaihuangState();
-          closeModal();
-          renderGuideTab();
-          showToast('开荒清单已重置');
-        };
-      });
-    };
 
-    document.querySelectorAll('#guideFilterBar .chip').forEach((c) => {
+    document.querySelectorAll('#guideFilterBar .chip[data-gcat]').forEach((c) => {
       c.classList.toggle('active', c.dataset.gcat === guideFilterCat);
       c.onclick = () => { guideFilterCat = c.dataset.gcat; renderGuideTab(); };
     });
+    const hideDoneBtn = document.getElementById('btnKhHideDone');
+    if (hideDoneBtn) {
+      hideDoneBtn.classList.toggle('active', guideHideDone);
+      hideDoneBtn.onclick = () => { guideHideDone = !guideHideDone; renderGuideTab(); };
+    }
 
     const catLabelMap = { land: '打地/扩建', sweep: '扫荡', build: '建筑', tuntian: '屯田', tech: '科技/主线' };
-    const filtered = activeSteps.filter((it) => guideFilterCat === 'ALL' || it.cat === guideFilterCat);
+    const filtered = activeSteps.filter((it) => {
+      if (guideFilterCat !== 'ALL' && it.cat !== guideFilterCat) return false;
+      if (guideHideDone && ks.checked[it.id]) return false;
+      return true;
+    });
     if (!filtered.length) {
-      listEl.innerHTML = '<div class="kh-empty">当前筛选下暂无待办条目，可切换筛选或点「恢复已删」。</div>';
+      listEl.innerHTML = `<div class="kh-empty">${guideHideDone ? '当前筛选下的待办已全部完成！' : '当前筛选下暂无待办条目，可切换筛选或点右上「更多」恢复。'}</div>`;
       return;
     }
 
@@ -4138,12 +4177,27 @@
       const stageItems = filtered.filter((it) => it.stage === st.id);
       if (!stageItems.length) continue;
       const stageDone = stageItems.filter((it) => ks.checked[it.id]).length;
-      html += `<div class="kh-stage-head"><span>${escHtml(st.title)}</span><div class="kh-stage-right"><span class="kh-stage-count">${stageDone}/${stageItems.length}</span><button type="button" class="mini-btn kh-stage-del" data-delstage="${st.id}">划掉本阶段</button></div></div>`;
+      const allStageDone = stageDone === stageItems.length;
+      const isCollapsed = (st.id in guideStageToggle) ? guideStageToggle[st.id] : allStageDone;
+      html += `<div class="kh-stage-head ${allStageDone ? 'is-stage-done' : ''}">
+        <button type="button" class="kh-stage-toggle" data-togstage="${st.id}">
+          <span class="kh-stage-arrow">${isCollapsed ? '▸' : '▾'}</span>
+          <span>${allStageDone ? '✓ ' : ''}${escHtml(st.title)}</span>
+        </button>
+        <div class="kh-stage-right">
+          <span class="kh-stage-count">${stageDone}/${stageItems.length}</span>
+          ${!allStageDone ? `<button type="button" class="mini-btn kh-stage-del" data-delstage="${st.id}">划掉本阶段</button>` : ''}
+        </div>
+      </div>`;
+      if (isCollapsed) continue;
       for (const it of stageItems) {
         const done = !!ks.checked[it.id];
         const detail = it.cat === 'tuntian' ? (ks.boughtOrder ? it.detailPaid : it.detailFree) : it.detail;
+        const hasSubs = Array.isArray(it.subs) && it.subs.length > 0;
+        const subDoneCount = hasSubs ? it.subs.filter((_, i) => !!(ks.subChecked && ks.subChecked[`${it.id}:${i}`])).length : 0;
+        const isExpanded = hasSubs && guideExpandedSteps.has(it.id);
         html += `<div class="kh-item-wrap" data-khwrap="${it.id}">
-          <div class="kh-item-bg">🗑 删去</div>
+          <div class="kh-item-bg">✓ 划掉完成</div>
           <div class="kh-item-fg ${done ? 'is-done' : ''}" data-khfg="${it.id}">
             <button type="button" class="kh-check" aria-label="切换完成">${done ? '✓' : ''}</button>
             <div class="kh-item-body">
@@ -4151,8 +4205,18 @@
                 <span class="kh-lv">${escHtml(it.lv)}</span>
                 <span class="kh-tag ${it.cat}">${catLabelMap[it.cat] || ''}</span>
                 <span class="kh-item-title">${escHtml(it.title)}</span>
+                ${hasSubs ? `<span class="kh-sub-badge">${subDoneCount}/${it.subs.length} ${isExpanded ? '▾' : '▸'}</span>` : ''}
               </div>
-              <div class="kh-item-detail">${escHtml(detail)}</div>
+              ${detail ? `<div class="kh-item-detail">${escHtml(detail)}</div>` : ''}
+              ${isExpanded ? `
+                <div class="kh-sub-list kh-item-sublist">
+                  ${it.subs.map((sub, i) => {
+                    const sk = `${it.id}:${i}`;
+                    const sd = !!(ks.subChecked && ks.subChecked[sk]);
+                    return `<label class="kh-sub-item ${sd ? 'is-sub-done' : ''}"><input type="checkbox" data-listsubstep="${it.id}" data-listsubidx="${i}" ${sd ? 'checked' : ''} /><span>${escHtml(sub)}</span></label>`;
+                  }).join('')}
+                </div>
+              ` : ''}
             </div>
           </div>
         </div>`;
@@ -4163,6 +4227,19 @@
     listEl.querySelectorAll('.kh-item-wrap').forEach((wrapEl) => {
       const fgEl = wrapEl.querySelector('.kh-item-fg');
       if (fgEl) bindSwipeDelete(wrapEl, fgEl, wrapEl.dataset.khwrap);
+    });
+    listEl.querySelectorAll('[data-listsubstep]').forEach((cb) => {
+      cb.onchange = () => khToggleSub(cb.dataset.listsubstep, Number(cb.dataset.listsubidx));
+    });
+    listEl.querySelectorAll('[data-togstage]').forEach((btn) => {
+      btn.onclick = () => {
+        const sid = btn.dataset.togstage;
+        const stageItems = filtered.filter((it) => it.stage === sid);
+        const allDone = stageItems.length > 0 && stageItems.every((it) => ks.checked[it.id]);
+        const curCollapsed = (sid in guideStageToggle) ? guideStageToggle[sid] : allDone;
+        guideStageToggle[sid] = !curCollapsed;
+        renderGuideTab();
+      };
     });
     listEl.querySelectorAll('[data-delstage]').forEach((btn) => {
       btn.onclick = () => khDeleteStage(btn.dataset.delstage);
