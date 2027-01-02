@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.8.7';
+  const APP_VERSION = '1.8.8';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -384,7 +384,7 @@
     { id: 'c89_land', stage: 's3', cat: 'land', lv: '8~9章·22级', title: '22级打外城8级地（约18块凑4200势）', detail: '君主殿8级+军事府4级达标后转外城8级盾/弓地（经验3500、产3900/h、240势/块），逐步把低级外城地换8级，约18块=4320势稳过9章。' },
     { id: 'c78_tt', stage: 's3', cat: 'tuntian', lv: '8级地·首屯', title: '首次真屯尽量从外城8级地开始！', detailPaid: '【已购令】忍住6~7级不乱屯，从外城8级地（3900/h，是5级地的1.86倍）正式开屯石场+林场（石:木≈1:1）。', detailFree: '【免费令】除非令牌快满溢，否则务必憋到8级地再开屯石/木短板，严禁屯粮/铜。' },
     { id: 'c9_tech', stage: 's3', cat: 'tech', lv: '9章·科技', title: '科技总级≥20 + 技能60 + 破贼第5章', detail: '最优顺序：弓/骑攻防Ⅰ各5级＝20级（共3.6万木+3.6万石，双主力+10%攻防！）。极度缺木石时可改点一阶辅助填缝（每项5级仅1250木+3750石）。' },
-    { id: 'sat_shop', stage: 's3', cat: 'build', lv: '周六·商店', title: '周六同盟贡献商店兑换（2天约16000贡献）', detail: '【购2令方案(推荐)】先换聚义令×2(5600) → 石料10份=30万(4200) → 木材10份=30万(4200) → 余约2000贡献按需换粮草/铜币(420/3万)或2小时研究加速(560/个)。【不购令方案】石料30万+木材30万拉满后，余7600贡献按缺口换铜币/粮草/2小时研究加速。可在「⏱ 资源箱/升本计时」内勾选测算。' },
+    { id: 'sat_shop', stage: 's3', cat: 'build', lv: '周六·商店', title: '周六优先换木石铜冲本 → 周日再买2个聚义令', detail: '【周六优先建筑资源】先换石料10份=30万(4200) → 木材10份=30万(4200) → 铜币按缺口(420/3万，限10份=30万)全力升君主殿与军事府。【周日再购2令】刷满两天贡献(约16000)后于周日换聚义令×2(5600)，余下按需补粮草(420/3万)或2小时研究加速(560/个)。可在「⏱ 资源箱/升本计时」内勾选测算。' },
     { id: 'c910_land', stage: 's3', cat: 'sweep', lv: '9~10章·27级', title: '扫荡8级冲27级 → 27级打外城9级+转换', detail: '扫荡外城8级地冲27级，开外城9级地（经验4700）；扩建1块内城地至8级并完成1次内城资源地转换（10章任务）。' },
     { id: 'c910_b9', stage: 's3', cat: 'build', lv: '9~10章·8→9本', title: '冲君主殿9级 → 军事府7 + 研学馆2 + 弓兵营9（二阶弓）', detail: '民居7/钱庄7→募兵所8/木料仓8/石料库8/木工坊8/石作坊8/粮谷仓8→弓兵营8/盾兵营7/磨坊7/城防7（590.5/590k）→升君主殿9级→秒升军事府7+研学馆2+弓兵营9（二阶弓），随后挂二阶科技。' },
     { id: 'c10_land', stage: 's3', cat: 'land', lv: '10章·31级', title: '扫荡9级冲31级 → 31级打外城10级地', detail: '先扫荡外城9级地冲31级；必备二阶弓+草丛「埋伏」天赋+姜维武力≥181再开外城10级地，同步完成10章「2队带兵10000」与技能总等级80。' },
@@ -3486,7 +3486,7 @@
       day1Before14: false,
       useContribShop: false,
       contribPts: 16000,
-      buyTwoOrders: true,
+      buyTwoOrders: false,
     };
   }
 
@@ -3801,7 +3801,7 @@
               <label class="kh-calc-chk"><input type="checkbox" id="khCShop" ${ks.calc.useContribShop ? 'checked' : ''} /><span>计入周六同盟贡献商店（420贡献/3万，木/石各限30万）</span></label>
               <div class="kh-shop-row" id="khCShopRow" style="${ks.calc.useContribShop ? '' : 'display:none;'}">
                 <label><span>可用贡献(2天)</span><input type="number" step="100" min="0" id="khCContrib" value="${ks.calc.contribPts}" /></label>
-                <label class="kh-calc-chk" style="margin-top:14px;"><input type="checkbox" id="khCOrders" ${ks.calc.buyTwoOrders !== false ? 'checked' : ''} /><span>买2个聚义令(-5600)</span></label>
+                <label class="kh-calc-chk" style="margin-top:14px;"><input type="checkbox" id="khCOrders" ${ks.calc.buyTwoOrders ? 'checked' : ''} /><span>含周日买2个聚义令(-5600)</span></label>
               </div>
             </div>
             <div class="kh-calc-res" id="khCalcResult"></div>
@@ -3871,10 +3871,10 @@
           ? `<div class="kh-dim" style="margin-top:3px;">📦 防卡仓要求：木料仓 ≥ <strong>${r.minWoodWh}级</strong> · 石料库 ≥ <strong>${r.minMetalWh}级</strong></div>`
           : '';
         const shopLeftNote = r.contribLeft >= 420
-          ? `；结余 ${r.contribLeft} 贡献（可换粮草/铜币 ${Math.floor(r.contribLeft / 420)}份 或 2小时研究加速 ${Math.floor(r.contribLeft / 560)}个）`
+          ? `；结余 ${r.contribLeft} 贡献（可补铜币/粮草 ${Math.floor(r.contribLeft / 420)}份 或 2小时研究加速 ${Math.floor(r.contribLeft / 560)}个${!r.buyTwoOrders ? '，周日留5600买2令' : ''}）`
           : `（结余 ${r.contribLeft} 贡献）`;
         const shopNote = r.useContribShop
-          ? `<div>贡献商店兑换：${r.buyTwoOrders ? `聚义令×2(5600) + ` : ''}木材 <strong>${r.shopW}</strong>份(${r.shopW * 3}万) + 石料 <strong>${r.shopM}</strong>份(${r.shopM * 3}万)${shopLeftNote}</div>`
+          ? `<div>贡献商店兑换：木材 <strong>${r.shopW}</strong>份(${r.shopW * 3}万) + 石料 <strong>${r.shopM}</strong>份(${r.shopM * 3}万)${r.buyTwoOrders ? ' + 周日聚义令×2(5600)' : ''}${shopLeftNote}</div>`
           : '';
         const boxNote = (r.bestWBox > 0 || r.bestMBox > 0 || r.leftoverChoice > 0)
           ? `<div>自选箱最优分配：开木 <strong>${r.bestWBox}</strong> 个 + 开石 <strong>${r.bestMBox}</strong> 个${r.leftoverChoice > 0 ? `（结余 ${r.leftoverChoice} 个）` : ''}</div>`
