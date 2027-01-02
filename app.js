@@ -4,7 +4,7 @@
 
   const SCHEMA_VERSION = 1;
   const RULE_VERSION = 1;
-  const APP_VERSION = '1.8.2';
+  const APP_VERSION = '1.8.3';
   const KAIHUANG_STORAGE_KEY = 'jz_kaihuang_v1';
   const AUTO_FREE_DRAW_COUNT = 2;
   const WEAPON_BLUEPRINT_COSTS = [1, 1, 1, 2, 2, 3]; // unlock(0), 0->1, 1->2, 2->3, 3->4, 4->5
@@ -26,13 +26,14 @@
   const TOP5_TEAMS = new Set(['1队盾', '2队弓', '3队骑', '4队盾', '5队盾']);
 
   const DEFAULT_QUEUE = [
-    { hero: '周瑜', targetStar: 5, label: '2队弓 · 满书主目标', reserveNote: '含手头通用自选10卷' },
-    { hero: '于吉', targetStar: 3, label: '4队盾 · 最便宜升星节点' },
-    { hero: '典韦', targetStar: 4, label: '3队骑 · 吃专属后补', extraBoxName: '典韦' },
+    { hero: '周瑜', targetStar: 5, label: '2队弓 · 满书主目标', reserveNote: '含手头通用自选' },
+    { hero: '于吉', targetStar: 3, label: '4队盾 · 最便宜破3节点' },
+    { hero: '孙坚', targetStar: 3, label: '5队盾 · 仅缺9卷破3' },
     { hero: '张角', targetStar: 3, label: '4队盾 · 吃专属后补', extraBoxName: '张角' },
-    { hero: '张飞', targetStar: 4, label: '1队盾 · 下季专属预期' },
-    { hero: '小乔', targetStar: 4, label: '2队弓 · 双满书主线' },
-    { hero: '孙策', targetStar: 3, label: '5队盾 · 破3节点' },
+    { hero: '左慈', targetStar: 4, label: '4队盾 · 低成本破4节点' },
+    { hero: '关羽', targetStar: 3, label: '1队盾 · 补齐1队破3' },
+    { hero: '小乔', targetStar: 4, label: '2队弓 · 双核冲4主线' },
+    { hero: '张飞', targetStar: 4, label: '1队盾 · 1队主力破4' },
   ];
 
   const DEFAULT_ROSTER_SUPPLEMENTS = [
@@ -1027,30 +1028,37 @@
     const zyGapGoldPlus10 = Math.max(0, zyNeedGoldPlus10 - gold);
     const zyDaysPlus10 = Math.ceil(zyGapGoldPlus10 / GOLD_PER_DAY);
 
-    // Upgrade queue (progressive/cumulative along queue order, cloning boxes so earlier items reserve boxes first)
+    // Upgrade queue: progressive/cumulative, auto-removing completed goals and auto-replenishing from TOP5 cores if <6 remain
     const simBoxes = {
       universalCore: Number(boxes.universalCore) || 0,
       exclusiveBook: { ...(boxes.exclusiveBook || {}) },
     };
     let cumNeedGold = 0;
-    const queue = DEFAULT_QUEUE.map((q) => {
+    let queueCompletedRemoved = 0;
+    const activeHeroSet = new Set();
+    const queue = [];
+
+    const pushQueueEntry = (q) => {
       const h = heroMap[q.hero];
-      if (!h) return null;
+      if (!h) return;
       const plan = planBookUpgrade(h, q.targetStar, simBoxes, q.hero === '周瑜', q.extraBoxName);
-      if (!plan.done) {
-        if (plan.useUniversalCount > 0) {
-          simBoxes.universalCore = Math.max(0, simBoxes.universalCore - plan.useUniversalCount);
-        }
-        if (plan.useExclusiveCount > 0 && q.extraBoxName && simBoxes.exclusiveBook[q.extraBoxName]) {
-          simBoxes.exclusiveBook[q.extraBoxName] = Math.max(0, simBoxes.exclusiveBook[q.extraBoxName] - plan.useExclusiveCount);
-        }
-        cumNeedGold += plan.needGold;
+      if (plan.done) {
+        queueCompletedRemoved += 1;
+        return;
       }
-      const stepGapGold = plan.done ? 0 : Math.max(0, plan.needGold - gold);
-      const cumGapGold = plan.done ? 0 : Math.max(0, cumNeedGold - gold);
-      const canNow = !plan.done && gold >= cumNeedGold;
-      const canNowSingle = !plan.done && gold >= plan.needGold;
-      return {
+      if (plan.useUniversalCount > 0) {
+        simBoxes.universalCore = Math.max(0, simBoxes.universalCore - plan.useUniversalCount);
+      }
+      if (plan.useExclusiveCount > 0 && q.extraBoxName && simBoxes.exclusiveBook[q.extraBoxName]) {
+        simBoxes.exclusiveBook[q.extraBoxName] = Math.max(0, simBoxes.exclusiveBook[q.extraBoxName] - plan.useExclusiveCount);
+      }
+      cumNeedGold += plan.needGold;
+      const stepGapGold = Math.max(0, plan.needGold - gold);
+      const cumGapGold = Math.max(0, cumNeedGold - gold);
+      const canNow = gold >= cumNeedGold;
+      const canNowSingle = gold >= plan.needGold;
+      activeHeroSet.add(q.hero);
+      queue.push({
         ...q,
         curStar: h.hasBook ? h.bookStar : 0,
         curShards: h.hasBook ? h.bookShards : 0,
@@ -1060,16 +1068,36 @@
         useUniversalCount: plan.useUniversalCount,
         useExclusiveCount: plan.useExclusiveCount,
         needGold: plan.needGold,
-        cumNeedGold: plan.done ? 0 : cumNeedGold,
+        cumNeedGold,
         stepGapGold,
         gapGold: cumGapGold,
         days: Math.ceil(cumGapGold / GOLD_PER_DAY),
-        done: plan.done,
+        done: false,
         canNow,
         canNowSingle,
         conflictsZhouYu: canNowSingle && !canNow && q.hero !== '周瑜' && zyGapGoldPure > 0,
-      };
-    }).filter(Boolean);
+      });
+    };
+
+    for (const q of DEFAULT_QUEUE) {
+      pushQueueEntry(q);
+    }
+
+    if (queue.length < 6) {
+      const candidates = Object.values(heroMap)
+        .filter((h) => h && h.owned && h.tier === '核心' && TOP5_TEAMS.has(h.team) && h.hasBook && h.bookStar < 5 && !activeHeroSet.has(h.name))
+        .map((h) => {
+          const nextStar = h.bookStar + 1;
+          const extraName = (simBoxes.exclusiveBook && simBoxes.exclusiveBook[h.name] > 0) ? h.name : null;
+          const preview = planBookUpgrade(h, nextStar, simBoxes, false, extraName);
+          return { hero: h.name, targetStar: nextStar, label: `${h.team} · 自动续接破${nextStar}`, extraBoxName: extraName, sortGold: preview.needGold };
+        })
+        .sort((a, b) => a.sortGold - b.sortGold);
+      for (const c of candidates) {
+        if (queue.length >= 6) break;
+        pushQueueEntry(c);
+      }
+    }
 
     const todayAutoSlots = ['00', '12'].map((hh) => {
       const key = `${today}_${hh}`;
@@ -1125,6 +1153,7 @@
         daysPlus10: zyDaysPlus10,
       },
       queue,
+      queueCompletedRemoved,
       historyDrops,
     };
   }
@@ -2648,7 +2677,7 @@
       }).join('')}`;
 
     document.getElementById('upgradeQueueCard').innerHTML = `
-      <div class="card-title"><span>当前进阶队列（全兵书 · 递进）</span><span class="badge badge-muted">金契 ${s.gold}</span></div>
+      <div class="card-title"><span>当前进阶队列（全兵书 · 递进）</span><span class="badge badge-muted">金契 ${s.gold}${s.queueCompletedRemoved > 0 ? ` · 已移${s.queueCompletedRemoved}达标` : ''}</span></div>
       ${s.queue.length ? s.queue.map((q) => `
         <div class="queue-item">
           <div>
